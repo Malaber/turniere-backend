@@ -112,6 +112,57 @@ final class TurniereUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["account-environment"].label, "turnie.re — Production")
     }
 
+    private func settingsVersion(_ app: XCUIApplication) -> XCUIElement {
+        let settings = app.buttons["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 10))
+        settings.tap()
+        let version = app.descendants(matching: .any)["app-version"].firstMatch
+        for _ in 0..<4 {
+            if version.exists && version.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(version.waitForExistence(timeout: 5))
+        return version
+    }
+
+    func testBackendSwitchRequiresThreeTapsAndIsIgnoredByStoreInstalls() {
+        let app = XCUIApplication()
+        defer { app.terminate() }
+        app.launchArguments = ["--demo", "--reset-demo", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let version = settingsVersion(app)
+        let url = app.textFields["backend-url"]
+        version.doubleTap()
+        XCTAssertFalse(url.waitForExistence(timeout: 1))
+        version.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+        XCTAssertTrue(url.waitForExistence(timeout: 5))
+        XCTAssertEqual(url.value as? String, "https://beta.api.turnie.re")
+        app.buttons["backend-apply"].tap()
+        let beta = app.staticTexts["beta.turnie.re — Testing"].firstMatch
+        XCTAssertTrue(beta.waitForExistence(timeout: 5))
+        app.terminate()
+
+        app.launchArguments.removeAll { $0 == "--reset-demo" }
+        app.launchArguments.append("--simulate-store")
+        app.launch()
+        let storeVersion = settingsVersion(app)
+        XCTAssertEqual(app.staticTexts["account-environment"].label, "turnie.re — Production")
+        storeVersion.tap(withNumberOfTaps: 3, numberOfTouches: 1)
+        XCTAssertFalse(url.waitForExistence(timeout: 1))
+        app.terminate()
+
+        app.launchArguments.removeAll { $0 == "--simulate-store" }
+        app.launch()
+        XCTAssertTrue(beta.waitForExistence(timeout: 5))
+        settingsVersion(app).tap(withNumberOfTaps: 3, numberOfTouches: 1)
+        let restore = app.buttons["backend-restore"]
+        XCTAssertTrue(restore.waitForExistence(timeout: 5))
+        if !restore.isHittable { app.swipeUp() }
+        restore.tap()
+        XCTAssertTrue(restore.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(beta.exists)
+    }
+
     private func capture(_ app: XCUIApplication, name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name

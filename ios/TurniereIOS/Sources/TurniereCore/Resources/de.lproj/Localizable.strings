@@ -122,11 +122,19 @@
 "account.production" = "turnie.re — Produktiv";
 "account.beta" = "beta.turnie.re — Test";
 "server.title" = "Server";
-"server.hint" = "Beta verwendet getrennte Konten und gespeicherte Turniere. Wähle Beta zum Testen.";
+"action.cancel" = "Abbrechen";
+"server.current" = "Aktueller Server";
+"server.url" = "URL des Testservers";
+"server.apply" = "Diesen Server verwenden";
+"server.prefill" = "Beta-URL einfügen";
+"server.invalid" = "Gib eine HTTPS-Adresse ohne Pfad, Zugangsdaten oder Suchparameter ein.";
+"server.custom" = "%@ — Test";
+"server.restore" = "Zurück zum Produktivserver";
+"server.hint" = "Verwende nur vertrauenswürdige Server. Anmeldedaten und Spielstandsvorschläge gehen an diese Adresse. Konten und gespeicherte Turniere bleiben je Server getrennt.";
+"server.wrongLink" = "Dieser Link gehört zu einem anderen Server.";
 "team.standings" = "Tabelle deines Teams";
 "team.court" = "Dein Tisch / Spielfeld";
 "team.courtPending" = "Noch nicht zugewiesen";
-"server.wrongLink" = "Wähle zuerst den passenden Server in den Einstellungen, um diesen Link zu öffnen.";
 
 "account.nudge.title" = "Noch nicht angemeldet?";
 "account.nudge.body" = "Melde dich mit deinem bestehenden Konto an, um Spielstände für dein Team vorzuschlagen. Turniere kannst du auch ohne Konto verfolgen.";

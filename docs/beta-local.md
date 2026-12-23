@@ -137,42 +137,31 @@ trip require Docker plus deployed beta images and accounts. These instructions
 are a repeatable manual live-test lab, not yet an automated cross-instance browser
 E2E test.
 
-## iOS beta testing and production separation
+## iOS beta testing
 
-Follow the Planini model: production and beta are builds of the same App Store
-Connect app, bundle ID `re.turnie`, using the existing internal and external tester
-groups. The owner chooses which groups receive each build. No separate beta app
-record is needed. Only one variant can be installed at a time; installing another
-TestFlight build replaces the installed variant.
+Install the single turnie.re TestFlight build. Production is the default.
 
-`Turniere` compiles the production endpoint and blue icon. `TurniereBeta` compiles
-the beta endpoint through `TURNIERE_BETA`, with a red BETA icon and display name
-`turnie.re Beta`. Neither has an environment picker. Environment-specific Keychain
-services and separate saved tournament files prevent mixing accounts/favorites
-when changing installed builds. The old persisted server preference is ignored.
+1. Open Discover → Settings, scroll to the version text and tap it three times.
+2. Keep the prefilled `https://beta.api.turnie.re` or enter another trusted HTTPS
+   origin (optional port, no path or credentials). Tap **Use this server**.
+   The app returns to Discover and shows the active test server.
+3. Sign in with an account on that server. Open the paired follower tournament.
+   The organizer must have assigned the account to a participating team before
+   it can submit proposals for a live match.
+4. To switch back, triple-tap the version again and choose **Return to production**.
 
-Build locally with `inv build-ios-simulator --beta`. Both variants use the standard
-App Store Connect export options, allowing internal and external TestFlight groups.
-The upload guard verifies bundle ID, compiled environment marker, and icon. These
-checks do not prevent someone manually selecting a beta build for App Store
-release. Select only the blue production build for public release. Apple's
-internal-only option would block external TestFlight too, so it is not used.
+Changing servers reloads the tournament list and account. Favorites, cached
+tournaments and Keychain sessions are stored separately per origin. The choice
+persists across TestFlight launches. Custom servers accept tournament codes and
+IDs. Web links and sharing are available for the two known websites only.
 
-Always upload both variants with distinct increasing numbers. Production 0.2 (4)
-was accepted; beta 0.2 (5) is the corresponding beta build. Next pair command:
+Release builds check the install source before using a test URL. On iOS 17.4+
+this requires MarketplaceKit's TestFlight distributor. On iOS 17.0–17.3 the
+fallback is a verified StoreKit sandbox app transaction. Production installs
+and failed checks ignore saved overrides. Debug builds support the same gesture
+locally. A hidden gesture grants no privileges on the server.
 
-```sh
-inv upload-ios-testflight-pair --version=0.2 --build-number=6
-```
-
-This uploads production 6 followed by beta 7; use unused numbers. On partial
-failure retry only the missing variant, for example:
-
-```sh
-inv upload-ios-testflight --beta --version=0.2 --build-number=5
-```
-
-Upload acceptance does not confirm Apple processing or tester distribution.
-Beta must be deployed and follower team memberships provisioned before score
-proposals work. My tournaments offers a localized, persistently dismissible
-sign-in reminder. Settings always retains account access; following needs no login.
+Upload once with an unused build number, for example
+`inv upload-ios-testflight --version=0.2 --build-number=6`. The app uses the
+existing internal and external groups. The owner manages distribution after
+Apple processes the build.

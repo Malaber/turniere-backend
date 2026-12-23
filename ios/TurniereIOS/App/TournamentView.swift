@@ -64,7 +64,7 @@ struct TournamentView: View {
                 Button(L10n.text("team.search"), systemImage: "magnifyingglass") { sheet = .browse }
                 Button(L10n.text("favorite.choose"), systemImage: favorite == nil ? "star" : "star.fill") { sheet = .choose }
                     .accessibilityIdentifier("choose-team")
-                ShareLink(item: store.webURL(tournament))
+                if let link = store.webURL(tournament) { ShareLink(item: link) }
             }
         }
         .sheet(item: $sheet) { destination in
@@ -202,7 +202,7 @@ struct TournamentView: View {
             }
             if let date = APIDate.parse(tournament.startsAt) { LabeledContent(L10n.text("tournament.start"), value: date.formatted(date: .abbreviated, time: .shortened)) }
             if let description = tournament.description, !description.isEmpty { Text(description) }
-            Link(L10n.text("link.browser"), destination: store.webURL(tournament))
+            if let link = store.webURL(tournament) { Link(L10n.text("link.browser"), destination: link) }
         }
     }
     @ViewBuilder private func matches(_ tournament: Tournament) -> some View {

@@ -1,11 +1,5 @@
 import Foundation
 
-public enum AppServer: String, CaseIterable, Sendable {
-    case production, beta
-    public var apiURL: URL { URL(string: self == .beta ? "https://beta.api.turnie.re" : "https://api.turnie.re")! }
-    public var webURL: URL { URL(string: self == .beta ? "https://beta.turnie.re" : "https://turnie.re")! }
-}
-
 public struct PlayerTokens: Codable, Equatable, Sendable {
     public let accessToken: String
     public let client: String

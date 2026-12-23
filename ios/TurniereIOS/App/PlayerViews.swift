@@ -11,7 +11,7 @@ struct AccountView: View {
         NavigationStack {
             Form {
                 Section {
-                    Text(L10n.text("account.\(server.rawValue)"))
+                    Text(server.label)
                     if player.signedIn {
                         Text(L10n.text("account.signedIn"))
                         Button(L10n.text("account.signOut"), role: .destructive) { Task { await player.signOut() } }
@@ -46,7 +46,7 @@ struct PlayerProposalsView: View {
         List {
             Section {
                 Text(L10n.text("proposal.explanation"))
-                Text(L10n.text("account.\(server.rawValue)")).font(.caption).foregroundStyle(.secondary)
+                Text(server.label).font(.caption).foregroundStyle(.secondary)
                 Button(L10n.text(player.signedIn ? "account.title" : "account.signIn")) { account = true }
             }
             if let error = player.error { Notice(text: error).accessibilityIdentifier("proposal-error") }

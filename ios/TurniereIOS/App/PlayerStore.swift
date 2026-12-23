@@ -16,7 +16,7 @@ final class PlayerStore {
 
     init(server: AppServer) {
         api = PlayerAPI(baseURL: server.apiURL)
-        keychainService = "re.turnie.player.\(server.rawValue)"
+        keychainService = "re.turnie.player.\(server.storageKey)"
         #if DEBUG
         demo = ProcessInfo.processInfo.arguments.contains("--demo")
         #else

@@ -1,34 +1,64 @@
+import MarketplaceKit
+import StoreKit
 import SwiftUI
 import TurniereCore
 
 @main
 struct TurniereApp: App {
-    // Environment is a build choice, never a persisted user preference.
-    #if TURNIERE_BETA
-    private let server: AppServer = .beta
-    #else
-    private let server: AppServer = .production
-    #endif
+    @State private var allowTesting: Bool?
+    @AppStorage("testBackendURL") private var savedAddress = ""
     @AppStorage("appearance") private var appearance = "system"
+
     var body: some Scene {
         WindowGroup {
-            ServerRoot(server: server)
-                .preferredColorScheme(appearance == "dark" ? .dark : appearance == "light" ? .light : nil)
+            SwiftUI.Group {
+                if let allowTesting {
+                    let server = AppServer.selected(allowTesting: allowTesting, savedAddress: savedAddress)
+                    ServerRoot(server: server, allowTesting: allowTesting)
+                        .id(server)
+                } else {
+                    ProgressView().task { allowTesting = await Self.testingAvailable() }
+                }
+            }
+            .preferredColorScheme(appearance == "dark" ? .dark : appearance == "light" ? .light : nil)
         }
+    }
+
+    nonisolated private static func testingAvailable() async -> Bool {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("--reset-demo") && args.contains("--demo") {
+            UserDefaults.standard.removeObject(forKey: "testBackendURL")
+        }
+        return !args.contains("--simulate-store")
+        #else
+        if #available(iOS 17.4, *) {
+            if case .testFlight = try? await AppDistributor.current { return true }
+            return false
+        }
+        // iOS 17.0–17.3 predates AppDistributor. Only trust a verified sandbox transaction.
+        if case .verified(let transaction) = try? await AppTransaction.shared {
+            return transaction.environment == .sandbox
+        }
+        return false
+        #endif
     }
 }
 
 struct ServerRoot: View {
     @State private var store: TournamentStore
     @State private var player: PlayerStore
-    init(server: AppServer) {
+    let allowTesting: Bool
+    init(server: AppServer, allowTesting: Bool) {
+        self.allowTesting = allowTesting
         _store = State(initialValue: TournamentStore(server: server))
         _player = State(initialValue: PlayerStore(server: server))
     }
-    var body: some View { RootView().environment(store).environment(player) }
+    var body: some View { RootView(allowTesting: allowTesting).environment(store).environment(player) }
 }
 
 struct RootView: View {
+    let allowTesting: Bool
     @Environment(PlayerStore.self) private var player
     @AppStorage("accountNudgeDismissed") private var accountNudgeDismissed = false
     @State private var account = false
@@ -44,6 +74,9 @@ struct RootView: View {
         TabView(selection: $tab) {
             NavigationStack(path: $path) {
                 List {
+                    if store.server != .production {
+                        Label(store.server.label, systemImage: "testtube.2").foregroundStyle(.orange)
+                    }
                     Section {
                         VStack(alignment: .leading, spacing: 10) {
                             Label(L10n.text("home.title"), systemImage: "trophy.fill")
@@ -120,7 +153,7 @@ struct RootView: View {
                 }.navigationTitle(L10n.text("tab.saved"))
             }.tabItem { Label(L10n.text("tab.saved"), systemImage: "star") }.tag(1)
         }
-        .sheet(isPresented: $settings) { SettingsView() }
+        .sheet(isPresented: $settings) { SettingsView(allowTesting: allowTesting) }
         .sheet(isPresented: $account) { AccountView(server: store.server) }
         .onAppear {
             #if DEBUG
@@ -133,7 +166,7 @@ struct RootView: View {
     private func openCode() {
         do {
             if input.contains("://"), let host = URL(string: input.trimmingCharacters(in: .whitespacesAndNewlines))?.host,
-               host != store.server.webURL.host { codeError = L10n.text("server.wrongLink"); return }
+               host != store.server.webURL?.host { codeError = L10n.text("server.wrongLink"); return }
             let code = try TournamentCode.parse(input); codeError = nil; path.append(code)
         }
         catch { codeError = L10n.message(for: error) }
@@ -149,6 +182,8 @@ struct Notice: View {
 }
 
 struct SettingsView: View {
+    let allowTesting: Bool
+    @State private var editingServer = false
     @Environment(TournamentStore.self) private var store
     @State private var account = false
     @Environment(\.dismiss) private var dismiss
@@ -163,7 +198,7 @@ struct SettingsView: View {
                 }
                 Section(L10n.text("account.title")) {
                     Button(L10n.text("account.title")) { account = true }
-                    Text(L10n.text("account.\(store.server.rawValue)"))
+                    Text(store.server.label)
                         .font(.footnote).foregroundStyle(.secondary)
                         .accessibilityIdentifier("account-environment")
                 }
@@ -174,9 +209,17 @@ struct SettingsView: View {
                     Link(L10n.text("link.support"), destination: URL(string: "https://turnie.re/support")!)
                     Link(L10n.text("link.privacy"), destination: URL(string: "https://turnie.re/app-privacy")!)
                         .accessibilityIdentifier("privacy-link")
-                    Text(L10n.format("version", Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")).foregroundStyle(.secondary)
+                    let version = Text(L10n.format("version", Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–"))
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("app-version")
+                    if allowTesting {
+                        version.onTapGesture(count: 3) { editingServer = true }
+                    } else {
+                        version
+                    }
                 }
             }.sheet(isPresented: $account) { AccountView(server: store.server) }
+                .sheet(isPresented: $editingServer) { BackendSettings(server: store.server) }
                 .navigationTitle(L10n.text("settings.title"))
                 .toolbar { Button(L10n.text("action.done")) { dismiss() } }
         }

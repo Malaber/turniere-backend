@@ -1,8 +1,9 @@
-# Next TestFlight release: 0.2 (3)
+# Next TestFlight release: 0.2 (6)
 
 Optional player sign-in and score proposals, plus direct favorite-team standings
-and table/court access. Settings → Server → beta.turnie.re selects beta with its
-own accounts and saved tournaments. Backend capability and team membership are
+and table/court access. Browse searchable groups and the interactive playoff bracket.
+This single build defaults to production. In TestFlight, triple-tap the version
+in Settings and confirm the prefilled beta URL to use separate test data. Backend capability and team membership are
 required before proposal entry appears. Do not submit for App Store release until
 privacy labels and the updated public privacy page reflect account email, user IDs
 and score submissions (app functionality, account-linked, no tracking).

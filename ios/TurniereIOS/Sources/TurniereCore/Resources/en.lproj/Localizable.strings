@@ -122,11 +122,19 @@
 "account.production" = "turnie.re — Production";
 "account.beta" = "beta.turnie.re — Testing";
 "server.title" = "Server";
-"server.hint" = "Beta uses separate accounts and saved tournaments. Switch to beta for testing.";
+"action.cancel" = "Cancel";
+"server.current" = "Current server";
+"server.url" = "Test server URL";
+"server.apply" = "Use this server";
+"server.prefill" = "Fill in beta URL";
+"server.invalid" = "Enter an HTTPS address without a path, credentials or query.";
+"server.custom" = "%@ — Testing";
+"server.restore" = "Return to production";
+"server.hint" = "Only use a server you trust. Sign-in details and score proposals go to this address. Accounts and saved tournaments stay separate for each server.";
+"server.wrongLink" = "This link belongs to a different server.";
 "team.standings" = "Your team’s standings";
 "team.court" = "Your table / court";
 "team.courtPending" = "Not assigned yet";
-"server.wrongLink" = "Select the matching server in Settings before opening this link.";
 
 "account.nudge.title" = "Not signed in yet?";
 "account.nudge.body" = "Sign in with your existing account to propose scores for your team. Following tournaments works without an account.";

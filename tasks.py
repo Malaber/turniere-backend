@@ -2466,11 +2466,11 @@ def check_ios_package(c, live=False):
 
 
 @task(generate_ios_project)
-def build_ios_simulator(c, beta=False):
-    """Build the production or isolated beta app without signing."""
-    scheme = "TurniereBeta" if beta else "Turniere"
+def build_ios_simulator(c, release=False):
+    """Compile the app without signing, including the distribution check in Release."""
+    configuration = "Release" if release else "Debug"
     c.run(f"xcodebuild -project {shlex.quote(str(IOS_ROOT / 'TurniereApp.xcodeproj'))} "
-          f"-scheme {scheme} -destination 'generic/platform=iOS Simulator' "
+          f"-scheme Turniere -configuration {configuration} -destination 'generic/platform=iOS Simulator' "
           f"-derivedDataPath {shlex.quote(str(IOS_ROOT / 'DerivedData'))} CODE_SIGNING_ALLOWED=NO build")
 
 
@@ -2478,29 +2478,19 @@ def build_ios_simulator(c, beta=False):
 def check_ios_ui(c, destination="platform=iOS Simulator,name=iPhone 17 Pro,OS=26.2"):
     """Exercise deterministic native viewer flows on an installed simulator."""
     c.run(f"xcodebuild -project {shlex.quote(str(IOS_ROOT / 'TurniereApp.xcodeproj'))} "
-          f"-scheme Turniere -destination {shlex.quote(destination)} "
+          f"-scheme Turniere -parallel-testing-enabled NO -destination {shlex.quote(destination)} "
           f"-derivedDataPath {shlex.quote(str(IOS_ROOT / 'DerivedData'))} CODE_SIGNING_ALLOWED=NO test")
 
 
 @task
-def upload_ios_testflight(c, version="0.2", build_number="4", beta=False):
+def upload_ios_testflight(c, version="0.2", build_number=""):
     """Archive, sign, and upload the native app using the signed-in Xcode account."""
     if not re.fullmatch(r"[0-9]+\.[0-9]+(?:\.[0-9]+)?", version):
         raise ValueError("version must be major.minor or major.minor.patch")
     if not re.fullmatch(r"[1-9][0-9]*", str(build_number)):
         raise ValueError("build_number must be a positive integer")
     c.run(f"bash {shlex.quote(str(IOS_ROOT / 'Scripts' / 'upload_testflight.sh'))} "
-          f"{shlex.quote(version)} {shlex.quote(str(build_number))} "
-          f"{'beta' if beta else 'production'}")
-
-
-@task
-def upload_ios_testflight_pair(c, version="0.2", build_number=""):
-    """Upload production N and same-app beta N+1; provide an unused starting number."""
-    if not re.fullmatch(r"[1-9][0-9]*", str(build_number)):
-        raise ValueError("build_number must be an unused positive production build number")
-    upload_ios_testflight(c, version=version, build_number=str(build_number))
-    upload_ios_testflight(c, version=version, build_number=str(int(build_number) + 1), beta=True)
+          f"{shlex.quote(version)} {shlex.quote(str(build_number))}")
 
 
 @task(generate_ios_project)

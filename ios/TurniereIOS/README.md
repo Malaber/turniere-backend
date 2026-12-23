@@ -44,7 +44,7 @@ The app does not expose fixture switches in Release builds.
   A corrupt cache is preserved and reported; failed writes are reported as session-only changes.
 - System/light/dark appearance, standard SwiftUI navigation, Dynamic Type, semantic colors,
   and labeled controls follow the existing app conventions. iOS 26+ uses native Liquid Glass chrome.
-- Authentication and result submission are deliberately deferred until player APIs are ready.
+- Optional sign-in allows eligible players to propose live scores, including deciding matches.
 
 The default privacy manifest declares local UserDefaults use for appearance and no tracking SDKs.
 Before distribution, complete App Store privacy answers for the actual deployed service's practices.
@@ -64,13 +64,13 @@ No account or write-path code from those apps is needed by this viewer.
 - Apple ID: **6825204672**
 - Team: **VWKG94374J**
 - Primary language: German
-- Source version: **0.1 (1)**
+- Source version: **0.2 (6)**
 - [App Store Connect](https://appstoreconnect.apple.com/apps/6825204672/distribution/info)
 
 The bundle and app record were created on 2026-10-21. TestFlight delivery uses the signed-in Xcode account:
 
 ```sh
-.venv/bin/inv upload-ios-testflight --version=0.1 --build-number=1
+.venv/bin/inv upload-ios-testflight --version=0.2 --build-number=6
 ```
 
 Use a new build number for every subsequent upload. Archive paths are printed by the task.
@@ -115,13 +115,16 @@ screenshots for both appearances.
 
 ## Version 0.2: player proposals and favorite-team shortcuts
 
-- Your Team shows only that team’s group standings, with its current/next court
-  prominently above matches. Overview links straight to these standings.
+- Overview shows the favorite’s current or next court and links to its group.
+  Groups supports team search and deciding matches. Playoffs shows the selected
+  match, its feeders, and where the winner and loser go next.
 - Score proposals appear only when the tournament advertises
   `player_score_proposals_enabled`. Existing confirmed account and trusted team
   membership are required; a favorite is not authorization.
-- Settings → Server selects production or beta. Each server has separate saved
-  tournaments and Keychain credentials. Use beta for live score testing.
+- A single blue-icon build defaults to production. In TestFlight or Debug, tap
+  the version three times in Settings and confirm the prefilled beta URL.
+  Accounts and favorites stay separate. See [the beta runbook](../../docs/beta-local.md)
+  for custom servers and returning to production.
 - Session tokens are stored with `WhenUnlockedThisDeviceOnly` accessibility.
   Passwords are used only for sign-in and cleared from the form afterwards.
 - Both teams must agree. Pending/locked scores remain separate from official

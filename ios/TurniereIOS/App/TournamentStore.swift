@@ -24,7 +24,7 @@ final class TournamentStore {
         #endif
         api = demo ? DemoAPI(offline: ProcessInfo.processInfo.arguments.contains("--demo-offline")) : APIClient(baseURL: server.apiURL)
         let root = URL.applicationSupportDirectory.appendingPathComponent("re.turnie", isDirectory: true)
-        storageURL = root.appendingPathComponent(demo ? "demo-library.json" : server == .beta ? "beta-library.json" : "library.json")
+        storageURL = root.appendingPathComponent((demo ? "demo-" : "") + server.libraryFilename)
         #if DEBUG
         if demo && ProcessInfo.processInfo.arguments.contains("--reset-demo") {
             try? FileManager.default.removeItem(at: storageURL)
@@ -36,7 +36,7 @@ final class TournamentStore {
             storageError = L10n.text("error.storage.read")
         }
     }
-    func webURL(_ tournament: Tournament) -> URL { server.webURL.appendingPathComponent("t/\(tournament.id)") }
+    func webURL(_ tournament: Tournament) -> URL? { server.webURL?.appendingPathComponent("t/\(tournament.id)") }
     func discover() async {
         guard !loading.contains("index") else { return }
         loading.insert("index")
