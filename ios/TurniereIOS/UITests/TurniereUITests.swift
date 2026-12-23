@@ -13,6 +13,7 @@ final class TurniereUITests: XCTestCase {
 
     func testEnglishLightAndDarkAppearance() {
         let app = XCUIApplication()
+        defer { app.terminate() }
         app.launchArguments = ["--demo", "--reset-demo", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-appearance", "light"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Your tournament. Your team."].waitForExistence(timeout: 10))
@@ -29,6 +30,7 @@ final class TurniereUITests: XCTestCase {
         app.buttons["All team matches"].tap()
         XCTAssertTrue(app.buttons["Change team"].waitForExistence(timeout: 5))
         capture(app, name: "en-team-light")
+        app.buttons["Done"].tap()
         app.terminate()
         app.launchArguments = ["--demo", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-appearance", "dark"]
         app.launch()
@@ -48,6 +50,7 @@ final class TurniereUITests: XCTestCase {
 
     func testFavoriteSurvivesRelaunchAndStandingsRender() {
         let app = XCUIApplication()
+        defer { app.terminate() }
         app.launchArguments = ["--demo", "--reset-demo", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-appearance", "light"]
         app.launch()
         openDemoTournament(app)
@@ -79,9 +82,11 @@ final class TurniereUITests: XCTestCase {
         table.lifetime = .keepAlways
         add(table)
     }
-    func testBracketAndGroupNavigation() {
+
+    func testPlayoffBracketAndGroupNavigation() {
         let app = XCUIApplication()
-        app.launchArguments = ["--demo", "--reset-demo", "--demo-bracket", "-AppleLanguages", "(de)"]
+        defer { app.terminate() }
+        app.launchArguments = ["--demo", "--reset-demo", "--demo-bracket", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         app.launch()
         openDemoTournament(app)
         XCTAssertTrue(app.buttons["winner"].waitForExistence(timeout: 5))
@@ -102,6 +107,7 @@ final class TurniereUITests: XCTestCase {
 
     func testInvalidCodeAndMissingTournament() {
         let app = XCUIApplication()
+        defer { app.terminate() }
         app.launchArguments = ["--demo", "--reset-demo", "-AppleLanguages", "(de)"]
         app.launch()
         app.buttons["open-tournament"].tap()
