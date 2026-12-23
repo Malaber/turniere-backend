@@ -83,6 +83,44 @@ struct DemoAPI: TournamentServing {
         if offline { throw URLError(.notConnectedToInternet) }
         guard code == "abc123" else { throw APIError.notFound }
         guard let url = Bundle.main.url(forResource: "demo-tournament", withExtension: "json") else { throw APIError.invalidResponse }
-        return try APIClient.decoder().decode(Tournament.self, from: Data(contentsOf: url))
+        let data = try Data(contentsOf: url)
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--demo-bracket") {
+            return try bracketFixture(data)
+        }
+        #endif
+        return try APIClient.decoder().decode(Tournament.self, from: data)
     }
+
+    #if DEBUG
+    private func bracketFixture(_ data: Data) throws -> Tournament {
+        guard var fixture = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              var teams = fixture["teams"] as? [[String: Any]],
+              var stages = fixture["stages"] as? [[String: Any]],
+              var groups = stages.first?["groups"] as? [[String: Any]] else { throw APIError.invalidResponse }
+        teams.append(["id": 4, "name": "Adler"])
+        teams.append(["id": 5, "name": "Luchse"])
+        fixture["teams"] = teams
+        let standings: [[String: Any]] = (3...4).map { index in
+            ["id": index + 1, "team": teams[index], "position": index - 2, "group_points": 0,
+             "scored_points": 0, "received_points": 0, "difference_in_points": 0]
+        }
+        groups.append(["id": 2, "number": 2, "matches": [], "group_scores": standings])
+        stages[0]["groups"] = groups
+        func match(_ id: Int, _ position: Int, _ a: Int, _ b: Int) -> [String: Any] {
+            let scores: [[String: Any]] = [
+                ["id": id * 2, "team": teams[a], "points": 10],
+                ["id": id * 2 + 1, "team": teams[b], "points": 8]
+            ]
+            return ["id": id, "position": position, "state": "finished", "decider": false,
+                    "winner": teams[a], "match_scores": scores]
+        }
+        stages.append(["id": 2, "state": "finished", "level": 1, "groups": [],
+                       "matches": [match(11, 0, 0, 4), match(12, 1, 3, 1)]])
+        stages.append(["id": 3, "state": "finished", "level": 0, "groups": [],
+                       "matches": [match(13, 0, 0, 3), match(14, 1, 4, 1)]])
+        fixture["stages"] = stages
+        return try APIClient.decoder().decode(Tournament.self, from: JSONSerialization.data(withJSONObject: fixture))
+    }
+    #endif
 }
