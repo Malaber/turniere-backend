@@ -4,7 +4,23 @@ import tempfile
 import unittest
 
 from PIL import Image
-from capture_screenshots import SCENES, package_device
+from capture_screenshots import RUNTIME, RUNTIME_BUILD, SCENES, matching_runtime, package_device
+
+
+class RuntimeTests(unittest.TestCase):
+    def test_selects_available_exact_build_despite_shared_identifier(self):
+        desired = {
+            "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-" + RUNTIME.replace(".", "-"),
+            "buildversion": RUNTIME_BUILD,
+            "isAvailable": True,
+            "bundlePath": "/verified.simruntime",
+        }
+        others = [
+            dict(desired, buildversion="other", bundlePath="/other.simruntime"),
+            dict(desired, isAvailable=False, bundlePath="/missing.simruntime"),
+        ]
+        self.assertIsNone(matching_runtime(others))
+        self.assertEqual(matching_runtime([*others, desired]), desired["bundlePath"])
 
 
 class PackagingTests(unittest.TestCase):

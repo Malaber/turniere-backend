@@ -2475,7 +2475,7 @@ def build_ios_simulator(c, release=False):
 
 
 @task(generate_ios_project)
-def check_ios_ui(c, destination="platform=iOS Simulator,name=iPhone 17 Pro,OS=26.2"):
+def check_ios_ui(c, destination="platform=iOS Simulator,name=iPhone 17 Pro,OS=27.2"):
     """Exercise deterministic native viewer flows on an installed simulator."""
     c.run(f"xcodebuild -project {shlex.quote(str(IOS_ROOT / 'TurniereApp.xcodeproj'))} "
           f"-scheme Turniere -parallel-testing-enabled NO -destination {shlex.quote(destination)} "
@@ -2494,12 +2494,12 @@ def upload_ios_testflight(c, version="0.2", build_number=""):
 
 
 @task(generate_ios_project)
-def capture_ios_screenshots(c, version="0.2"):
+def capture_ios_screenshots(c, version="0.2", install_runtime=False):
     """Capture and package localized App Store screenshots on isolated simulators."""
     c.run(f"python3 -m unittest discover -s {shlex.quote(str(IOS_ROOT / 'Scripts'))} "
           "-p test_screenshot_packaging.py")
     c.run(f"python3 {shlex.quote(str(IOS_ROOT / 'Scripts' / 'capture_screenshots.py'))} "
-          f"--version {shlex.quote(version)}")
+          f"--version {shlex.quote(version)}" + (" --install-runtime" if install_runtime else ""))
 
 
 @task(name="ci-check")
