@@ -105,3 +105,87 @@ func productionReadOnlyContract() async throws {
         #expect(!tournament.name.isEmpty)
     }
 }
+
+@Test func fullDrawRoutesByPositionEvenBeforeTeamsAreKnown() throws {
+    var stages: [[String: Any]] = []
+    for level in 0...6 {
+        let count = level == 0 ? 2 : 1 << level
+        let matches: [[String: Any]] = (0..<count).reversed().map { position in
+            ["id": level * 100 + position, "state": "not_ready", "position": position,
+             "match_scores": [], "decider": false]
+        }
+        stages.append(["id": level, "state": "playoff_stage", "level": level, "groups": [], "matches": matches])
+    }
+    let payload: [String: Any] = ["id": 11, "name": "Cup", "code": "123456", "teams": [], "stages": stages]
+    let tournament = try APIClient.decoder().decode(Tournament.self, from: JSONSerialization.data(withJSONObject: payload))
+    let bracket = PlayoffBracket(tournament)
+    #expect(bracket.games.count == 128)
+    #expect(bracket.games.first?.match.position == 0)
+    #expect(bracket.final?.id == 0)
+    #expect(bracket.thirdPlace?.id == 1)
+    #expect(bracket.stages.map(\.level) == [6, 5, 4, 3, 2, 1, 0])
+    let last = try #require(bracket.game(663))
+    #expect(bracket.destinations(of: last).map(\.id) == [531])
+    let semi = try #require(bracket.game(101))
+    #expect(bracket.destinations(of: semi).map(\.id) == [0, 1])
+    for game in bracket.games {
+        let sources = bracket.feeders(of: game)
+        #expect(sources.count == (game.stage.level == 6 ? 0 : 2))
+        for source in sources {
+            #expect(bracket.destinations(of: source).contains { $0.id == game.id })
+        }
+    }
+}
+
+@Test func groupDecisionsKeepServerPositionsAndSeparateScores() throws {
+    let tournament = try fixture()
+    let group = try #require(tournament.groups.first)
+    #expect(group.regularMatches.map(\.id) == [1, 2, 3])
+    #expect(group.deciders.map(\.id) == [4])
+    #expect(!group.needsDecision)
+    let decider = try #require(group.deciders.first)
+    let score = try #require(decider.matchScores.first)
+    #expect(decider.points(for: score) == "2")
+    #expect(score.points == 0)
+
+    let payload = """
+    {"id": 32, "number": 32, "matches": [], "group_scores": [
+      {"id": 7, "position": 2, "group_points": 3, "scored_points": 7, "received_points": 7,
+       "difference_in_points": 0, "team": {"id": 7, "name": "Red"},
+       "ranking_decision": {"needs_decider_match": true, "compared_with_team_name": "Blue"}},
+      {"id": 4, "position": 2, "group_points": 3, "scored_points": 7, "received_points": 7,
+       "difference_in_points": 0, "team": {"id": 4, "name": "Blue"}}
+    ]}
+    """
+    let pending = try APIClient.decoder().decode(Group.self, from: Data(payload.utf8))
+    #expect(pending.needsDecision)
+    #expect(pending.contains(teamID: 4))
+    #expect(pending.standings.map(\.id) == [7, 4])
+    #expect(pending.standings.first?.rankingDecision?.comparedWithTeamName == "Blue")
+}
+
+@Test func groupLookupAndKnockoutTitles() throws {
+    let groups: [[String: Any]] = (1...32).reversed().map { number in
+        let standings: [[String: Any]] = (1...4).map { place in
+            let id = (number - 1) * 4 + place
+            let team: [String: Any] = ["id": id, "name": "Team \(id)"]
+            return ["id": id, "position": place, "team": team, "group_points": 0,
+                    "scored_points": 0, "received_points": 0, "difference_in_points": 0]
+        }
+        return ["id": number + 500, "number": number, "matches": [], "group_scores": standings]
+    }
+    let stage: [String: Any] = ["id": 5, "level": -1, "state": "in_progress", "groups": groups, "matches": []]
+    let data: [String: Any] = ["id": 11, "name": "Cup", "code": "123456", "teams": [], "stages": [stage]]
+    let tournament = try APIClient.decoder().decode(Tournament.self, from: JSONSerialization.data(withJSONObject: data))
+    #expect(tournament.groups.map(\.number) == Array(1...32))
+    let favoriteGroup = tournament.groups.first { $0.contains(teamID: 128) }
+    #expect(favoriteGroup?.id == 532)
+    #expect(PlayoffBracket(tournament).games.isEmpty)
+
+    let names = (4...6).map { Stage(id: $0, level: $0, state: "playoff_stage", matches: [], groups: []).title }
+    if L10n.text("stage.final") == "Finale" {
+        #expect(names == ["Sechzehntelfinale", "32tel Finale", "64tel Finale"])
+    } else {
+        #expect(names == ["Round of 32", "Round of 64", "Round of 128"])
+    }
+}

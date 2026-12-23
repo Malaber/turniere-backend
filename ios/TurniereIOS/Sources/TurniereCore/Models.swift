@@ -36,8 +36,7 @@ public struct Tournament: Codable, Identifiable, Sendable {
         matches.filter { $0.matchScores.contains { $0.team?.id == teamID } }
     }
     public func groups(for teamID: Int) -> [Group] {
-        orderedStages.flatMap { $0.groups.sorted { $0.number < $1.number } }
-            .filter { $0.groupScores.contains { $0.team.id == teamID } }
+        groups.filter { $0.contains(teamID: teamID) }
     }
     public func nextMatch(for teamID: Int) -> Match? {
         let games = matches(for: teamID)
@@ -66,6 +65,12 @@ public struct Stage: Codable, Identifiable, Sendable {
         case 1: return L10n.text("stage.semi")
         case 2: return L10n.text("stage.quarter")
         case 3: return L10n.text("stage.last16")
+        case 4: return L10n.text("stage.last32")
+        case 5...60:
+            // Same level convention as js/utils/stageNames.js. English counts teams.
+            let matches = 1 << level
+            let german = Bundle.module.preferredLocalizations.first == "de"
+            return L10n.format("stage.knockout", german ? matches : matches * 2)
         default: return L10n.format("stage.round", level)
         }
     }
@@ -95,6 +100,13 @@ public struct Standing: Codable, Identifiable, Sendable {
     public let differenceInPoints: Int
     public let position: Int
     public let team: Team
+    public let rankingDecision: RankingDecision?
+}
+
+public struct RankingDecision: Codable, Sendable {
+    public let needsDeciderMatch: Bool?
+    public let comparedWithTeamName: String?
+    public let resolvedBy: String?
 }
 
 public struct Match: Codable, Identifiable, Sendable {
