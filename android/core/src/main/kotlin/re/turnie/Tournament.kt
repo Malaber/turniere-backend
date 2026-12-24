@@ -69,8 +69,8 @@ data class Tournament(
         ?: bracket.firstOrNull()
 }
 
-internal fun JSONObject.text(key: String) = if (isNull(key)) null else getString(key).takeIf { it.isNotBlank() }
-internal fun JSONObject.number(key: String) = if (isNull(key)) null else getInt(key)
+fun JSONObject.text(key: String) = if (isNull(key)) null else getString(key).takeIf { it.isNotBlank() }
+fun JSONObject.number(key: String) = if (isNull(key)) null else getInt(key)
 internal fun JSONArray.objects() = List(length()) { getJSONObject(it) }
 internal fun JSONObject.items(key: String) = getJSONArray(key).objects()
 internal fun JSONObject.team() = Team(getInt("id"), getString("name"))
