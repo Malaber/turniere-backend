@@ -33,7 +33,9 @@ jobs:
           python-version: '3.13'
       - name: Prepare build tools
         run: |
-          sdkmanager --install "platforms;android-36" "build-tools;35.0.0"
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/aapt2"
+          dirname "$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)" >> "$GITHUB_PATH"
           python -m pip install Pillow==12.1.1
       - name: Test core and build both variants
         run: ./gradlew --no-daemon :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:bundleRelease :app:lintDebug
