@@ -21,6 +21,13 @@ def validate(path, size):
         pixels = screen.convert("RGB")
         if max(ImageStat.Stat(pixels).stddev) < 5:
             raise ValueError(f"Blank screenshot {path}")
+        # A system dialog dims the underlying app. Check the theme's unoccluded
+        # surface color, which covers the top bar and gutters in every scene.
+        surface = (12, 20, 34) if path.stem.endswith("-dark") else (246, 248, 253)
+        palette = pixels.getcolors(maxcolors=65536) or []
+        area = sum(count for count, color in palette if color == surface)
+        if area < size[0] * size[1] * 0.05:
+            raise ValueError(f"Dimmed, obscured or wrong-theme screenshot {path}")
         pixels.save(path)
     if path.stat().st_size > 8 * 1024 * 1024:
         raise ValueError(f"Oversize screenshot {path}")

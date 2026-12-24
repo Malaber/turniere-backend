@@ -85,7 +85,8 @@ inv screenshots
   injection uses isolated fixture preferences and a fake API. No real credentials required.
 - `captures/turniere-play.zip` contains 16 genuine emulator screenshots, artwork, translated
   copy and a revision manifest. The packager rejects missing, duplicate, blank, incorrectly
-  sized and oversized captures. Logs are under `captures/`. Rebuild the artwork with
+  sized, dimmed and oversized captures. PixelCopy reads the app window directly to avoid
+  including Android system dialogs or status icons in the screenshots. Logs are under `captures/`. Rebuild the artwork with
   `java -Djava.awt.headless=true scripts/PlayGraphics.java` and repackage with
   `python3 scripts/package.py` after a successful capture run.
 

@@ -24,7 +24,8 @@ class PlayListingTest(unittest.TestCase):
             folder = self.root / "phone" / lang
             folder.mkdir(parents=True)
             for i, scene in enumerate(package.SCENES):
-                image = Image.new("RGBA", (18, 32), "white")
+                bg = "#0C1422" if scene.endswith("-dark") else "#F6F8FD"
+                image = Image.new("RGBA", (18, 32), bg)
                 image.paste("blue" if lang == "en" else "black", (0, 0, 18, 10 + i))
                 image.save(folder / (scene + ".png"))
         for name, size in (("icon", (512, 512)), ("feature", (1024, 500))):
@@ -46,6 +47,13 @@ class PlayListingTest(unittest.TestCase):
                 package.package()
         self.path.unlink()
         with self.assertRaises(FileNotFoundError):
+            package.package()
+
+    def test_dimmed_surface(self):
+        image = Image.new("RGB", (18, 32), "#626365")
+        image.paste("#F1F0F7", (1, 10, 17, 22))
+        image.save(self.path)
+        with self.assertRaisesRegex(ValueError, "obscured"):
             package.package()
 
     def test_duplicate(self):

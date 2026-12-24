@@ -1,6 +1,11 @@
 package re.turnie
 
 import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -207,7 +212,23 @@ class CompanionTest {
     private fun capture(name: String) {
         ui.waitForIdle()
         instrumentation.waitForIdleSync()
-        val shot = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        // Capture the app's edge-to-edge surface only. A device screenshot also picks
+        // up launcher errors, IME windows, notifications and non-deterministic system UI.
+        val copied = CountDownLatch(1)
+        lateinit var shot: Bitmap
+        var result = PixelCopy.ERROR_UNKNOWN
+        requireNotNull(scenario).onActivity { activity ->
+            val window = activity.window
+            val view = window.decorView
+            shot = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            PixelCopy.request(window, shot, { status ->
+                result = status
+                copied.countDown()
+            }, Handler(Looper.getMainLooper()))
+        }
+        check(copied.await(10, TimeUnit.SECONDS) && result == PixelCopy.SUCCESS) {
+            "Window capture failed for $name with status $result"
+        }
         val dir = File(context.filesDir, "listing/$language").apply { mkdirs() }
         File(dir, "$name.png").outputStream().use { check(shot.compress(Bitmap.CompressFormat.PNG, 100, it)) }
         shot.recycle()
