@@ -6,6 +6,12 @@ on:
     branches: [main]
     paths: ['android/**', '.github/workflows/android.yml']
   workflow_dispatch:
+    inputs:
+      version_code:
+        description: Unused Play version code
+        type: string
+        required: true
+        default: '1'
 
 permissions:
   contents: read
@@ -38,13 +44,23 @@ jobs:
           dirname "$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)" >> "$GITHUB_PATH"
           python -m pip install Pillow==12.1.1
       - name: Test core and build both variants
-        run: ./gradlew --no-daemon :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:bundleRelease :app:lintDebug
+        env:
+          PLAY_CODE: ${{ inputs.version_code || '1' }}
+        run: |
+          [[ "$PLAY_CODE" =~ ^[1-9][0-9]{0,9}$ ]] && (( 10#$PLAY_CODE <= 2100000000 )) || exit 2
+          python -m unittest discover -s scripts
+          ./gradlew --no-daemon :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:bundleRelease :app:lintDebug :app:lintRelease "-PversionCode=$PLAY_CODE"
+          cd app/build/outputs/bundle/release
+          sha256sum app-release.aab | tee SHA256SUMS
+          echo "Unsigned AAB 0.2 ($PLAY_CODE) • $(cat SHA256SUMS)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: turniere-android
           path: |
             android/app/build/outputs/apk/debug/*.apk
             android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/bundle/release/SHA256SUMS
+            android/app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error
       - name: Enable hardware acceleration for the emulator
         run: |
@@ -52,6 +68,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Exercise phone and tablet and capture the Play listing
+        env:
+          SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: bash scripts/emulator.sh
       - uses: actions/upload-artifact@v7
         with:

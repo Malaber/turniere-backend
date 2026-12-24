@@ -16,12 +16,12 @@ enum class Section { Overview, Groups, Playoffs }
 enum class Appearance { System, Light, Dark }
 
 class CompanionStore(app: Application) : AndroidViewModel(app) {
-    private val options = app.getSharedPreferences("appearance", Context.MODE_PRIVATE)
+    private val options = app.getSharedPreferences(AppServices.storage("appearance"), Context.MODE_PRIVATE)
     var appearance by mutableStateOf(Appearance.entries.getOrNull(options.getInt("mode", 0)) ?: Appearance.System)
         private set
     var server by mutableStateOf(if (BuildConfig.DEBUG && options.getBoolean("beta", false)) Server.Beta else Server.Live)
         private set
-    private fun library() = Library(getApplication(), "library-" + server.name)
+    private fun library() = Library(getApplication(), AppServices.storage("library-" + server.name))
     private fun api() = AppServices.create(getApplication(), server)
     private var cache = library()
     private var remote = api()

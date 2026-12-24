@@ -3,6 +3,7 @@ package re.turnie
 import android.content.Context
 
 object AppServices {
+    fun storage(key: String) = if (testApi != null) "demo-$key" else key
     var locale: java.util.Locale? = null
     fun localized(base: Context): Context {
         val language = locale ?: return base

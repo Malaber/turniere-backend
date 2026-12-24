@@ -4,7 +4,12 @@ package re.turnie
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -60,8 +65,8 @@ import kotlin.math.max
         PullToRefreshBox(store.busy && store.updated == 0L, store::refresh, Modifier.fillMaxSize()) {
             when (store.page) {
                 Page.Teams -> Teams(store, cup)
-                Page.Team -> Schedule(store, cup, store.team)
-                Page.Schedule -> Schedule(store, cup, null)
+                Page.Team -> Schedule(store, cup, store.team, wide)
+                Page.Schedule -> Schedule(store, cup, null, wide)
                 else -> when (active) {
                     Section.Overview -> Overview(store, cup, wide)
                     Section.Groups -> Groups(store, cup, wide)
@@ -186,7 +191,7 @@ import kotlin.math.max
             cup.info.location?.let { Caption(it) }
             shortDate(cup.info.start)?.let { Caption(it) }
             cup.description?.let { Text(it) }
-            Caption(s(R.string.updated, java.text.DateFormat.getDateTimeInstance(3,3).format(java.util.Date(store.updated))))
+            Caption(s(R.string.updated, updatedDate(store.updated)))
             TextButton({ web.openUri("https://${store.server.web}/t/${cup.info.id}") }) { Text(s(R.string.link_browser)) }
         }
     }
@@ -242,19 +247,23 @@ import kotlin.math.max
     }
 }
 
-@Composable private fun Schedule(store: CompanionStore, cup: Tournament, team: Team?) {
+@Composable private fun Schedule(store: CompanionStore, cup: Tournament, team: Team?, wide: Boolean) {
     val games = if (team == null) cup.games else cup.games.filter { it.involves(team.id) }
-    LazyColumn(contentPadding = margins, verticalArrangement = gaps) {
-        if (team != null) item {
+    val pools = remember(cup.groups) {
+        cup.groups.flatMap { group -> group.games.map { it.id to group } }.toMap()
+    }
+    LazyVerticalGrid(columns = GridCells.Fixed(if (wide) 2 else 1), contentPadding = margins,
+        verticalArrangement = gaps, horizontalArrangement = gaps) {
+        if (team != null) item(span = { GridItemSpan(maxLineSpan) }) {
             val selected = store.favorite?.id == team.id
             FilledTonalButton({ store.follow(if (selected) null else team) }, Modifier.testTag("follow-team")) {
                 Text(s(if (selected) R.string.favorite_remove else R.string.team_follow))
             }
         }
         if (games.isEmpty()) item { Caption(s(R.string.matches_empty)) }
-        items(games, key = { it.id }) { game ->
+        gridItems(games, key = { it.id }) { game ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val group = cup.groups.find { it.games.any { match -> match.id == game.id } }
+                val group = pools[game.id]
                 val open: (() -> Unit)? = when {
                     game.level >= 0 -> { { store.show(Section.Playoffs, game.id) } }
                     group != null -> { { store.show(Section.Groups, group.id) } }
@@ -369,11 +378,13 @@ import kotlin.math.max
         }
     }
     val rounds: @Composable () -> Unit = {
+        val visible = (cup.feeders(current) + cup.destinations(current) + current).map { it.id }.toSet()
+        val others = if (wide) cup.bracket else cup.bracket.filterNot { it.id in visible }
         LazyColumn(contentPadding = margins, verticalArrangement = gaps) {
             if (!wide) item { focused() }
-            item { Heading(s(R.string.playoff_choose)) }
-            cup.bracket.groupBy { it.level }.values.forEach { games ->
-                item { Caption(StageTitle(games.first())) }
+            if (others.isNotEmpty()) item { Heading(s(R.string.playoff_choose)) }
+            others.groupBy { it.level }.values.forEach { games ->
+                if (games.first().level > 0) item { Caption(StageTitle(games.first())) }
                 items(games) { Branch(it, store, "round") }
             }
         }

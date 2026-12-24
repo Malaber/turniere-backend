@@ -8,6 +8,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -44,7 +47,7 @@ import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.ZoneId
-import java.util.Locale
+import java.text.DateFormat
 
 class MainActivity : ComponentActivity() {
     private val store by viewModels<CompanionStore>()
@@ -54,7 +57,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { Turniere(store) }
+        setContent { Turniere(store, window) }
     }
 }
 
@@ -80,11 +83,18 @@ val colors @Composable get() = MaterialTheme.colorScheme
 val type @Composable get() = MaterialTheme.typography
 val gold = Color(0xFFFFD570)
 
-@Composable fun Turniere(store: CompanionStore) {
+@Composable fun Turniere(store: CompanionStore, window: android.view.Window) {
     val night = when (store.appearance) {
         Appearance.System -> isSystemInDarkTheme()
         Appearance.Light -> false
         Appearance.Dark -> true
+    }
+    val view = LocalView.current
+    SideEffect {
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !night
+            isAppearanceLightNavigationBars = !night
+        }
     }
     BackHandler(enabled = store.canBack) { store.back() }
     val owner = LocalLifecycleOwner.current
@@ -223,10 +233,18 @@ val gold = Color(0xFFFFD570)
     }
 }
 
-fun shortDate(value: String?): String? = runCatching {
-    OffsetDateTime.parse(value).atZoneSameInstant(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(Locale.getDefault()))
-}.getOrNull()
+@Composable fun updatedDate(time: Long): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, locale).format(java.util.Date(time))
+}
+
+@Composable fun shortDate(value: String?): String? {
+    val locale = LocalConfiguration.current.locales[0]
+    return runCatching {
+        OffsetDateTime.parse(value).atZoneSameInstant(ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale))
+    }.getOrNull()
+}
 
 val margins = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp)
 val gaps = Arrangement.spacedBy(12.dp)
@@ -323,7 +341,7 @@ val gaps = Arrangement.spacedBy(12.dp)
                 row.location?.let { Caption(it) }
                 if (saved != null) {
                     saved.team?.let { Text("★ ${it.name}", color = colors.primary, fontWeight = FontWeight.Bold) }
-                    Caption(s(R.string.updated, java.text.DateFormat.getDateTimeInstance(3,3).format(java.util.Date(saved.updated))))
+                    Caption(s(R.string.updated, updatedDate(saved.updated)))
                 } else shortDate(row.start)?.let { Caption(it) }
             }
             if (remove != null) IconButton(remove) { Icon(Icons.Default.Delete, s(R.string.action_remove)) }

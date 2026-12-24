@@ -16,19 +16,9 @@ android {
         versionName = "0.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    val upload = System.getenv("TURNIERE_UPLOAD_STORE")
-    if (!upload.isNullOrBlank()) {
-        signingConfigs.create("upload") {
-            storeFile = file(upload)
-            storePassword = System.getenv("TURNIERE_STORE_PASSWORD")
-            keyAlias = System.getenv("TURNIERE_UPLOAD_ALIAS") ?: "turniere"
-            keyPassword = System.getenv("TURNIERE_KEY_PASSWORD") ?: storePassword
-        }
-    }
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
         release {
-            signingConfig = signingConfigs.findByName("upload")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

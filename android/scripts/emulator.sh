@@ -52,14 +52,14 @@ for device in phone tablet; do
     adb shell settings put system user_rotation 0
     for lang in en de; do
         options=()
-        expected=6
+        expected=7
         if [[ "$lang" == de ]]; then
             options=(-e class 're.turnie.CompanionTest#storeListing')
             expected=1
         fi
         adb shell pm clear re.turnie.debug
         log="captures/$device-$lang.log"
-        adb shell am instrument -w -e locale "$lang" "${options[@]}" re.turnie.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$log"
+        adb shell am instrument -w -e locale "$lang" ${options[@]+"${options[@]}"} re.turnie.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$log"
         grep -Eq "OK \\($expected tests?\\)" "$log"
         mkdir -p "captures/$device/$lang"
         for scene in 01-team 02-groups 03-playoffs 04-matches-dark; do
@@ -67,4 +67,5 @@ for device in phone tablet; do
         done
     done
 done
+java -Djava.awt.headless=true scripts/PlayGraphics.java
 python3 scripts/package.py

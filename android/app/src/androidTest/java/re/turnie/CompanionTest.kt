@@ -28,7 +28,7 @@ private class Demo(private val language: String) : Api {
         fun game(id: Int, position: Int, a: Int, b: Int): JSONObject {
             val scores = JSONArray()
             scores.put(JSONObject().put("team", teams.get(a)).put("points", 10))
-            scores.put(JSONObject().put("team", teams.get(b)).put("points", 8))
+            scores.put(JSONObject().put("team", teams.get(b)).put("points", 5 + id % 5))
             return JSONObject().put("id", id).put("position", position).put("state", "finished")
                 .put("winner", teams.get(a)).put("match_scores", scores).put("decider", false)
         }
@@ -39,13 +39,15 @@ private class Demo(private val language: String) : Api {
         if (language == "en") {
             put("description", "A day of sport with your team.")
             put("location", "Riverside Park")
-            group.getJSONArray("matches").getJSONObject(0).put("location", "Court 1")
+            put("name", "Summer Cup")
+            val matches = group.getJSONArray("matches")
+            for (i in 0 until matches.length()) matches.getJSONObject(i).put("location", "Court 1")
         }
     }
     var offline = false
     var locked = false
     override var signedIn = false
-    override fun index() = listOf(Summary(1,"abc123","Sommercup",demo.getString("location"), null))
+    override fun index() = listOf(Summary(1,"abc123",demo.getString("name"),demo.getString("location"), null))
     override fun detail(id: Int): String {
         if (offline) throw java.io.IOException()
         if (id != 1) throw HttpFailure(404)
@@ -75,10 +77,10 @@ class CompanionTest {
         AppServices.locale = Locale.forLanguageTag(language)
         demo = Demo(language)
         AppServices.testApi = demo
-        for (key in listOf("appearance", "library-Live", "library-Beta")) {
-            context.getSharedPreferences(key, 0).edit().clear().commit()
+        for (key in listOf("appearance", "library-Live", "library-Beta", "sessions")) {
+            context.getSharedPreferences(AppServices.storage(key), 0).edit().clear().commit()
         }
-        context.getSharedPreferences("appearance", 0).edit().putInt("mode", Appearance.Light.ordinal).commit()
+        context.getSharedPreferences(AppServices.storage("appearance"), 0).edit().putInt("mode", Appearance.Light.ordinal).commit()
         launch()
     }
     @After fun cleanup() {
@@ -103,6 +105,26 @@ class CompanionTest {
         node("court").assertTextEquals(if (language == "en") "Court 1" else "Feld 1")
     }
 
+    @Test fun credentialsAreEncryptedAndScopedToEachServer() {
+        val live = DeviceVault(context, Server.Live)
+        val beta = DeviceVault(context, Server.Beta)
+        val session = Session("unique-test-token", "demo", "demo@example.test")
+        live.session = session
+        try {
+            Assert.assertEquals(session, DeviceVault(context, Server.Live).session)
+            Assert.assertNull(beta.session)
+            val stored = context.getSharedPreferences(AppServices.storage("sessions"), 0).all.values.joinToString()
+            Assert.assertFalse(stored.contains(session.token) || stored.contains(session.uid))
+            beta.session = session.copy(client = "beta")
+            live.session = null
+            Assert.assertNull(live.session)
+            Assert.assertEquals("beta", beta.session?.client)
+        } finally {
+            live.session = null
+            beta.session = null
+        }
+    }
+
     @Test fun favoriteAndOfflineRelaunch() {
         favorite()
         demo.offline = true
@@ -110,6 +132,9 @@ class CompanionTest {
         tap("Saved")
         tap("cup-1")
         await("court")
+        ui.waitUntil(10_000) {
+            ui.onAllNodesWithText(local(R.string.error_network), substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
         tap("my-group")
         await("standing-1")
         tap("standing-1")

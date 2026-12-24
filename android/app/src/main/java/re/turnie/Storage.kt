@@ -15,8 +15,8 @@ import javax.crypto.spec.GCMParameterSpec
 
 // One device-bound key and one ciphertext per origin. Passwords never enter the vault.
 class DeviceVault(context: Context, server: Server) : SessionVault {
-    private val alias = "turniere-${server.name}"
-    private val prefs = context.getSharedPreferences("sessions", Context.MODE_PRIVATE)
+    private val alias = AppServices.storage("turniere-${server.name}")
+    private val prefs = context.getSharedPreferences(AppServices.storage("sessions"), Context.MODE_PRIVATE)
 
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

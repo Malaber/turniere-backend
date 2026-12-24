@@ -1,6 +1,7 @@
 """Validate native Play screenshots before archiving them with the listing."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import zipfile
@@ -38,11 +39,18 @@ def package():
                 files[path.relative_to(CAPTURES).as_posix()] = digest
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     with zipfile.ZipFile(CAPTURES / "turniere-play.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, size in (("icon.png", (512, 512)), ("feature.png", (1024, 500))):
+            with Image.open(CAPTURES / name) as image:
+                if image.size != size or image.format != "PNG":
+                    raise ValueError(f"Incorrect Play graphic {name}")
+            archive.write(CAPTURES / name, name)
         for name in files:
             archive.write(CAPTURES / name, name)
         for path in sorted((ROOT / "play").glob("*.md")):
             archive.write(path, path.name)
-        archive.writestr("manifest.json", json.dumps({"commit": revision, "screens": files}, indent=2))
+        archive.writestr("manifest.json", json.dumps({
+            "commit": revision, "head": os.environ.get("SOURCE_HEAD", revision), "screens": files,
+        }, indent=2))
     print(f"Packaged {len(files)} verified native screenshots for {revision}")
 
 
