@@ -185,4 +185,5 @@
     <string name="team_select">Lieblingsteam</string>
     <string name="filter_all">Alle</string>
     <string name="recent">Zuletzt geöffnet</string>
+    <string name="no_live">Zurzeit läuft kein Spiel.</string>
 </resources>

@@ -1,0 +1,193 @@
+package re.turnie
+
+import android.graphics.Bitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.*
+import java.io.File
+import java.util.Locale
+
+private class Demo(private val language: String) : Api {
+    private val context = InstrumentationRegistry.getInstrumentation().context
+    private fun read(file: String) = context.assets.open("$file.json").bufferedReader().use { it.readText() }
+    private val demo = JSONObject(read("tournament")).apply {
+        put("player_score_proposals_enabled", true)
+        val teams = getJSONArray("teams")
+        for (i in 4..6) teams.put(JSONObject().put("id", i).put("name", listOf("Atlas", "Orion", "Lions")[i-4]))
+        val stages = getJSONArray("stages")
+        val group = stages.getJSONObject(0).getJSONArray("groups").getJSONObject(0)
+        val rows = JSONArray()
+        for (i in 3..5) rows.put(JSONObject().put("team", teams.get(i)).put("position", i-2)
+            .put("group_points", 0).put("scored_points", 0).put("received_points", 0))
+        stages.getJSONObject(0).getJSONArray("groups").put(JSONObject()
+            .put("id", 2).put("number", 2).put("matches", JSONArray()).put("group_scores", rows))
+        fun game(id: Int, position: Int, a: Int, b: Int): JSONObject {
+            val scores = JSONArray()
+            scores.put(JSONObject().put("team", teams.get(a)).put("points", 10))
+            scores.put(JSONObject().put("team", teams.get(b)).put("points", 8))
+            return JSONObject().put("id", id).put("position", position).put("state", "finished")
+                .put("winner", teams.get(a)).put("match_scores", scores).put("decider", false)
+        }
+        stages.put(JSONObject().put("level", 1).put("groups", JSONArray()).put("matches",
+            JSONArray().put(game(11,0,0,4)).put(game(12,1,3,1))))
+        stages.put(JSONObject().put("level", 0).put("groups", JSONArray()).put("matches",
+            JSONArray().put(game(13,0,0,3)).put(game(14,1,4,1))))
+        if (language == "en") {
+            put("description", "A day of sport with your team.")
+            put("location", "Riverside Park")
+            group.getJSONArray("matches").getJSONObject(0).put("location", "Court 1")
+        }
+    }
+    var offline = false
+    var locked = false
+    override var signedIn = false
+    override fun index() = listOf(Summary(1,"abc123","Sommercup",demo.getString("location"), null))
+    override fun detail(id: Int): String {
+        if (offline) throw java.io.IOException()
+        if (id != 1) throw HttpFailure(404)
+        return demo.toString()
+    }
+    override fun signIn(email: String, password: String) { signedIn = true }
+    override fun signOut() { signedIn = false }
+    override fun games(id: Int) = JSONObject(read(if (locked) "locked" else "proposals"))
+        .getJSONArray("matches").let { listOf(decodePlayerGame(it.getJSONObject(0))) }
+    override fun submit(game: PlayerGame, team: Int, inputs: Map<Int, String>): PlayerGame {
+        check(inputs == mapOf(1 to "7", 2 to "10") && team == 1 && !locked)
+        locked = true
+        return games(1).single()
+    }
+}
+
+class CompanionTest {
+    @get:Rule val ui = createEmptyComposeRule()
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private var scenario: ActivityScenario<MainActivity>? = null
+    private lateinit var demo: Demo
+    private val language = InstrumentationRegistry.getArguments().getString("locale") ?: "en"
+
+    @Before fun setup() {
+        check(BuildConfig.DEBUG && context.packageName.endsWith(".debug"))
+        AppServices.locale = Locale.forLanguageTag(language)
+        demo = Demo(language)
+        AppServices.testApi = demo
+        for (key in listOf("appearance", "library-Live", "library-Beta")) {
+            context.getSharedPreferences(key, 0).edit().clear().commit()
+        }
+        context.getSharedPreferences("appearance", 0).edit().putInt("mode", Appearance.Light.ordinal).commit()
+        launch()
+    }
+    @After fun cleanup() {
+        scenario?.close()
+        AppServices.testApi = null
+        AppServices.locale = null
+    }
+    private fun launch() {
+        scenario?.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        await("cup-1")
+    }
+    private fun node(tag: String) = ui.onNodeWithTag(tag)
+    private fun await(tag: String) {
+        ui.waitUntil(15_000) { ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        ui.waitForIdle()
+    }
+    private fun tap(tag: String) { await(tag); node(tag).performClick() }
+    private fun favorite() {
+        tap("cup-1"); tap("choose"); tap("follow-1")
+        await("court")
+        node("court").assertTextEquals(if (language == "en") "Court 1" else "Feld 1")
+    }
+
+    @Test fun favoriteAndOfflineRelaunch() {
+        favorite()
+        demo.offline = true
+        launch()
+        tap("Saved")
+        tap("cup-1")
+        await("court")
+        tap("my-group")
+        await("standing-1")
+        tap("standing-1")
+        await("follow-team")
+    }
+
+    @Test fun invalidCodeAndMissingTournament() {
+        tap("open")
+        ui.onNodeWithText(local(R.string.error_code)).assertExists()
+        node("code").performTextInput("999")
+        tap("open")
+        ui.waitUntil(10_000) { ui.onAllNodesWithText(local(R.string.error_not_found)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun local(id: Int) = AppServices.localized(context).getString(id)
+
+    @Test fun dismissAndSwitchServer() {
+        tap("Saved"); tap("dismiss")
+        launch(); tap("Saved")
+        node("dismiss").assertDoesNotExist()
+        tap("settings")
+        node("version").performScrollTo()
+        ui.waitForIdle()
+        node("version").performTouchInput { doubleClick() }
+        node("server-switch").assertDoesNotExist()
+        Thread.sleep(600)
+        node("version").performTouchInput { click(); advanceEventTime(100); click(); advanceEventTime(100); click() }
+        tap("server-switch")
+        tap("Saved")
+        await("dismiss")
+        ui.onNodeWithText(local(R.string.account_beta)).assertExists()
+    }
+
+    @Test fun proposalsKeepOfficialScoresSeparate() {
+        tap("cup-1"); tap("proposals"); tap("sign-in")
+        await("email")
+        node("email").performTextInput("demo@example.test")
+        node("password").performTextInput("sample")
+        node("login").performScrollTo().performClick()
+        await("score-1")
+        node("submit-1").assertIsNotEnabled()
+        node("score-1").performScrollTo().performTextInput("7")
+        node("score-2").performScrollTo().performTextInput("10")
+        node("submit-1").performScrollTo().performClick()
+        await("locked-1")
+        node("official-1").assertTextEquals("0 : 0")
+        node("submit-1").assertDoesNotExist()
+    }
+
+    @Test fun bracketAndPoolNavigation() {
+        favorite()
+        tap("Playoffs")
+        await("focused-13"); tap("branch-11"); await("focused-11")
+        tap("branch-14"); await("focused-14")
+        tap("Groups"); tap("choose-group"); tap("group-2"); await("standing-4")
+    }
+
+    private fun capture(name: String) {
+        ui.waitForIdle()
+        instrumentation.waitForIdleSync()
+        val shot = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        val dir = File(context.filesDir, "listing/$language").apply { mkdirs() }
+        File(dir, "$name.png").outputStream().use { check(shot.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        shot.recycle()
+    }
+
+    @Test fun storeListing() {
+        favorite()
+        capture("01-team")
+        tap("my-group")
+        await("standing-1")
+        capture("02-groups")
+        tap("Playoffs")
+        await("focused-13")
+        capture("03-playoffs")
+        tap("back"); tap("settings"); tap("Dark"); tap("back")
+        tap("cup-1"); await("court")
+        tap("my-games"); await("follow-team")
+        capture("04-matches-dark")
+    }
+}

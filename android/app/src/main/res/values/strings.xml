@@ -185,4 +185,5 @@
     <string name="team_select">Favorite team</string>
     <string name="filter_all">All</string>
     <string name="recent">Recently opened</string>
+    <string name="no_live">No live matches right now.</string>
 </resources>

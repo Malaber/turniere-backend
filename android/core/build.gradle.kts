@@ -7,3 +7,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
 }
+
+tasks.test {
+    inputs.property("live", providers.environmentVariable("TURNIERE_LIVE_READ_ONLY").orElse("0"))
+}

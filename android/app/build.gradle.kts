@@ -40,6 +40,7 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     testOptions { animationsDisabled = true }
+    sourceSets["androidTest"].assets.srcDir("../core/src/test/resources")
 }
 
 dependencies {
