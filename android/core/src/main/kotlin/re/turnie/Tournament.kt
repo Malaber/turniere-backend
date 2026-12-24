@@ -39,7 +39,8 @@ data class Game(
 
 data class Standing(
     val team: Team, val rank: Int, val points: Int, val scored: Int,
-    val conceded: Int, val difference: Int, val needsDecider: Boolean
+    val conceded: Int, val difference: Int, val needsDecider: Boolean,
+    val comparedWith: String?, val settledByDecider: Boolean
 )
 data class Group(val id: Int, val number: Int, val level: Int, val rows: List<Standing>, val games: List<Game>) {
     fun contains(id: Int?) = rows.any { it.team.id == id } || games.any { it.involves(id) }
@@ -84,6 +85,24 @@ private fun JSONObject.games(level: Int) = items("matches").map { g ->
         g.items("match_scores").map { Score(it.optJSONObject("team")?.team(), it.number("points"), it.number("hidden_points")) })
 }.sortedWith(compareBy(Game::position, Game::id))
 
+// Rails includes player profiles for the web editor. The Android cache only needs teams.
+fun viewerSnapshot(json: String): String {
+    val root = JSONObject(json)
+    root.remove("owner_username")
+    root.remove("team_action_lists")
+    fun strip(value: Any?) {
+        when (value) {
+            is JSONObject -> {
+                value.remove("players")
+                value.keys().forEach { strip(value.opt(it)) }
+            }
+            is JSONArray -> for (i in 0 until value.length()) strip(value.opt(i))
+        }
+    }
+    strip(root)
+    return root.toString()
+}
+
 fun decodeTournament(json: String): Tournament {
     val root = JSONObject(json)
     val groups = mutableListOf<Group>()
@@ -104,9 +123,11 @@ fun decodeTournament(json: String): Tournament {
             val rows = group.items("group_scores").map {
                 val scored = it.getInt("scored_points")
                 val conceded = it.getInt("received_points")
+                val decision = it.optJSONObject("ranking_decision")
                 Standing(it.getJSONObject("team").team(), it.getInt("position"), it.getInt("group_points"),
                     scored, conceded, it.optInt("difference_in_points", scored - conceded),
-                    it.optJSONObject("ranking_decision")?.optBoolean("needs_decider_match") == true)
+                    decision?.optBoolean("needs_decider_match") == true,
+                    decision?.text("compared_with_team_name"), decision?.text("resolved_by") == "hidden_points")
             }.sortedBy { it.rank }
             Group(group.getInt("id"), group.getInt("number"), level, rows, group.games(level))
         }

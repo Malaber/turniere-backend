@@ -190,6 +190,8 @@ class CompanionTest {
         await("focused-13"); tap("branch-11"); await("focused-11")
         tap("branch-14"); await("focused-14")
         tap("Groups"); tap("choose-group"); tap("group-2"); await("standing-4")
+        tap("advance-5"); await("focused-11")
+        tap("origin-1"); await("standing-1")
     }
 
     private fun capture(name: String) {

@@ -3,6 +3,7 @@ package re.turnie
 import android.app.Application
 import android.content.Context
 import androidx.compose.runtime.*
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
@@ -73,7 +74,7 @@ class CompanionStore(app: Application) : AndroidViewModel(app) {
 
     fun setMode(value: Appearance) {
         appearance = value
-        options.edit().putInt("mode", value.ordinal).apply()
+        options.edit { putInt("mode", value.ordinal) }
     }
 
     fun toggleBeta() {
@@ -81,7 +82,7 @@ class CompanionStore(app: Application) : AndroidViewModel(app) {
         home(Page.Discover)
         indexJob?.cancel()
         server = if (server == Server.Live) Server.Beta else Server.Live
-        options.edit().putBoolean("beta", server == Server.Beta).apply()
+        options.edit { putBoolean("beta", server == Server.Beta) }
         cache = library()
         remote = api()
         signedIn = false
@@ -93,7 +94,7 @@ class CompanionStore(app: Application) : AndroidViewModel(app) {
 
     fun dismissNudge() {
         dismissed = true
-        cache.prefs.edit().putBoolean("dismissed", true).apply()
+        cache.prefs.edit { putBoolean("dismissed", true) }
     }
 
     fun home(target: Page) {

@@ -37,6 +37,23 @@ class CoreTest {
         assertNull(tournament.next(999))
     }
 
+    @Test fun cachesTeamsWithoutPlayerProfilesAndPreservesDecisions() {
+        val data = JSONObject(fixture("tournament")).put("owner_username", "private-owner")
+        val rows = data.items("stages").first().items("groups").first().items("group_scores")
+        rows[0].getJSONObject("team").put("players", org.json.JSONArray().put("private-player"))
+        rows[0].put("ranking_decision", JSONObject().put("needs_decider_match", true)
+            .put("compared_with_team_name", "Orion"))
+        rows[1].put("ranking_decision", JSONObject().put("resolved_by", "hidden_points"))
+        val snapshot = viewerSnapshot(data.toString())
+        assertFalse(snapshot.contains("private-"))
+        val cup = decodeTournament(snapshot)
+        assertEquals(decodeTournament(data.toString()), cup)
+        val table = cup.groups.first().rows
+        assertTrue(table[0].needsDecider)
+        assertEquals("Orion", table[0].comparedWith)
+        assertTrue(table[1].settledByDecider)
+    }
+
     @Test fun preservesTiesAndDeduplicatesGames() {
         val data = JSONObject(fixture("tournament"))
         val stage = data.items("stages").first()
@@ -117,6 +134,9 @@ class CoreTest {
         if (System.getenv("TURNIERE_LIVE_READ_ONLY") != "1") return
         val api = RailsApi(Server.Live, object : SessionVault { override var session: Session? = null })
         val entry = api.index().first()
-        assertEquals(entry.id, verified(api.detail(entry.id), entry.id, entry.code).info.id)
+        val raw = api.detail(entry.id)
+        val event = verified(raw, entry.id, entry.code)
+        assertEquals(entry.id, event.info.id)
+        assertEquals(event, decodeTournament(viewerSnapshot(raw)))
     }
 }

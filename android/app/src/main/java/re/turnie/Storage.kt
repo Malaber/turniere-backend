@@ -1,6 +1,7 @@
 package re.turnie
 
 import android.content.Context
+import androidx.core.content.edit
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
@@ -38,13 +39,13 @@ class DeviceVault(context: Context, server: Server) : SessionVault {
                 val json = JSONObject(String(cipher.doFinal(data, 12, data.size - 12), Charsets.UTF_8))
                 Session(json.getString("token"), json.getString("client"), json.getString("uid"))
             } catch (_: Exception) {
-                prefs.edit().remove(alias).apply()
+                prefs.edit { remove(alias) }
                 null
             }
         }
         set(value) {
             if (value == null) {
-                prefs.edit().remove(alias).apply()
+                prefs.edit { remove(alias) }
                 return
             }
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -76,7 +77,7 @@ class Library(context: Context, key: String) {
         val row = JSONObject().put("id", info.id).put("name", info.name).put("code", info.code)
             .put("location", info.location).put("starts_at", info.start)
             .put("favorite", team?.id).put("team", team?.name).put("updated", updated)
-        prefs.edit().putString("entry-${info.id}", row.toString()).apply()
+        prefs.edit { putString("entry-${info.id}", row.toString()) }
     }
 
     fun read(id: Int) = verified(String(file(id).readFully(), Charsets.UTF_8), id, null)
@@ -85,7 +86,7 @@ class Library(context: Context, key: String) {
         val target = file(id)
         val output = target.startWrite()
         try {
-            output.write(json.toByteArray())
+            output.write(viewerSnapshot(json).toByteArray())
             target.finishWrite(output)
         } catch (e: Exception) {
             target.failWrite(output)
@@ -94,7 +95,7 @@ class Library(context: Context, key: String) {
     }
 
     fun remove(id: Int) {
-        prefs.edit().remove("entry-$id").apply()
+        prefs.edit { remove("entry-$id") }
         file(id).delete()
     }
 }

@@ -77,7 +77,7 @@ import kotlin.math.max
     }
 }
 
-@Composable private fun StageTitle(game: Game): String = when {
+@Composable private fun stageTitle(game: Game): String = when {
     game.third -> s(R.string.stage_third)
     game.level == -1 -> s(R.string.stage_groups)
     game.level < -1 -> s(R.string.stage_intermediate)
@@ -178,12 +178,12 @@ import kotlin.math.max
         Timer(cup)
     }
     val info: @Composable () -> Unit = {
-        cup.bracket.firstOrNull { it.level == 0 && !it.third && it.state == "finished" }?.let { final ->
-            final.winner?.let { winner ->
-                Panel(Modifier.clickable { store.show(Section.Playoffs, final.id) }) {
-                    Caption(s(R.string.playoff_winner))
-                    Text("★  " + winner.name, style = type.titleLarge, color = colors.primary)
-                }
+        val final = cup.bracket.firstOrNull { it.level == 0 && !it.third && it.state == "finished" }
+        val winner = final?.winner
+        if (final != null && winner != null && cup.games.none { it.live && it.level < 0 }) {
+            Panel(Modifier.clickable { store.show(Section.Playoffs, final.id) }) {
+                Caption(s(R.string.playoff_winner))
+                Text("★  " + winner.name, style = type.titleLarge, color = colors.primary)
             }
         }
         Panel {
@@ -269,7 +269,7 @@ import kotlin.math.max
                     group != null -> { { store.show(Section.Groups, group.id) } }
                     else -> null
                 }
-                Heading(if (group == null) StageTitle(game) else s(R.string.stage_pool, StageTitle(game), s(R.string.group_number, group.number)))
+                Heading(if (group == null) stageTitle(game) else s(R.string.stage_pool, stageTitle(game), s(R.string.group_number, group.number)))
                 GameCard(game, store.favorite?.id, action = open)
             }
         }
@@ -311,7 +311,9 @@ import kotlin.math.max
                         Column(Modifier.weight(1f)) {
                             Text((if (selected) "★ " else "") + row.team.name, fontWeight = FontWeight.SemiBold)
                             Caption("${row.scored} : ${row.conceded}")
-                            if (row.needsDecider) Caption(s(R.string.group_needed))
+                            if (row.needsDecider) {
+                                Caption(row.comparedWith?.let { s(R.string.group_against, it) } ?: s(R.string.group_needed))
+                            } else if (row.settledByDecider) Caption(s(R.string.group_resolved))
                         }
                         Text(String.format(Locale.getDefault(), "%+d", row.difference), Modifier.width(55.dp))
                         Text(row.points.toString(), Modifier.width(32.dp), style = type.titleMedium, fontWeight = FontWeight.Bold)
@@ -319,17 +321,35 @@ import kotlin.math.max
                 }
             }
             val regular = group.games.filterNot { it.decider }
-            Caption(s(R.string.group_progress, regular.count { it.state == "finished" }, regular.size))
+            Caption(androidx.compose.ui.res.pluralStringResource(R.plurals.group_progress, regular.size,
+                regular.count { it.state == "finished" }, regular.size))
         }
     }
     val matches: @Composable () -> Unit = {
         LazyColumn(contentPadding = margins, verticalArrangement = gaps) {
             if (!wide) item { Column(verticalArrangement = gaps) { table() } }
-            for (decider in listOf(false, true)) {
-                val games = group.games.filter { it.decider == decider }
-                if (games.isNotEmpty()) item { Heading(s(if (decider) R.string.group_deciders else R.string.group_games)) }
-                items(games, key = { it.id }) { GameCard(it, store.favorite?.id) }
+            val deciders = group.games.filter { it.decider }
+            if (deciders.isNotEmpty()) item { Heading(s(R.string.group_deciders)) }
+            items(deciders, key = { it.id }) { GameCard(it, store.favorite?.id) }
+            val advancing = group.rows.mapNotNull { row ->
+                cup.bracket.firstOrNull { it.involves(row.team.id) }?.let { row.team to it }
             }
+            if (advancing.isNotEmpty()) item {
+                Panel {
+                    Heading(s(R.string.group_next))
+                    advancing.forEach { (team, first) ->
+                        TextButton({ store.show(Section.Playoffs, first.id) },
+                            Modifier.fillMaxWidth().testTag("advance-${team.id}")) {
+                            Text(team.name, Modifier.weight(1f))
+                            Text(stageTitle(first))
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, s(R.string.playoff_open))
+                        }
+                    }
+                }
+            }
+            val games = group.games.filterNot { it.decider }
+            if (games.isNotEmpty()) item { Heading(s(R.string.group_games)) }
+            items(games, key = { it.id }) { GameCard(it, store.favorite?.id) }
         }
     }
     key(group.id) {
@@ -363,16 +383,46 @@ import kotlin.math.max
     val focused: @Composable () -> Unit = {
         AnimatedContent(current, label = "playoff") { game ->
             Column(verticalArrangement = gaps) {
-                Heading(StageTitle(game))
+                val peers = cup.bracket.filter { it.level == game.level }
+                val index = peers.indexOfFirst { it.id == game.id }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton({ store.gameId = peers[index - 1].id }, enabled = index > 0) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, s(R.string.nav_previous))
+                    }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Heading(stageTitle(game))
+                        if (game.level > 0) Caption(s(R.string.match_number, game.position + 1))
+                    }
+                    IconButton({ store.gameId = peers[index + 1].id }, enabled = index in 0 until peers.lastIndex) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, s(R.string.nav_next))
+                    }
+                }
                 GameCard(game, store.favorite?.id, Modifier.testTag("focused-${game.id}"))
                 val feeders = cup.feeders(game)
                 if (feeders.isNotEmpty()) {
-                    Text(StageTitle(feeders.first()), style = type.labelLarge, color = colors.primary)
+                    Text(stageTitle(feeders.first()), style = type.labelLarge, color = colors.primary)
                     feeders.forEach { Branch(it, store) }
+                }
+                if (feeders.isEmpty()) game.scores.forEach { score ->
+                    val team = score.team
+                    val group = cup.ownGroup(team?.id)
+                    if (group != null && team != null) {
+                        TextButton({ store.show(Section.Groups, group.id) }, Modifier.testTag("origin-${team.id}")) {
+                            Text(s(R.string.group_number, group.number) + "  ·  " + team.name)
+                        }
+                    }
                 }
                 cup.destinations(game).forEach {
                     Caption(s(if (it.third) R.string.playoff_loss else R.string.playoff_win))
                     Branch(it, store)
+                }
+                val favorite = store.favorite
+                if (favorite != null && cup.bracket.any { it.involves(favorite.id) }) {
+                    FilledTonalButton({ store.showTeam(favorite) }, Modifier.testTag("playoff-path")) {
+                        Icon(Icons.Default.Star, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(s(R.string.playoff_path))
+                    }
                 }
             }
         }
@@ -384,7 +434,7 @@ import kotlin.math.max
             if (!wide) item { focused() }
             if (others.isNotEmpty()) item { Heading(s(R.string.playoff_choose)) }
             others.groupBy { it.level }.values.forEach { games ->
-                if (games.first().level > 0) item { Caption(StageTitle(games.first())) }
+                if (games.first().level > 0) item { Caption(stageTitle(games.first())) }
                 items(games) { Branch(it, store, "round") }
             }
         }
@@ -401,7 +451,7 @@ import kotlin.math.max
         shape = RoundedCornerShape(16.dp)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                if (game.third || game.level == 0) Text(StageTitle(game), style = type.labelMedium)
+                if (game.third || game.level == 0) Text(stageTitle(game), style = type.labelMedium)
                 game.scores.forEach { Text(it.team?.name ?: s(R.string.team_pending), style = type.titleSmall) }
                 if (game.scores.isEmpty()) Text(s(R.string.team_pending))
             }
