@@ -95,7 +95,12 @@ class CompanionTest {
     }
     private fun node(tag: String) = ui.onNodeWithTag(tag)
     private fun await(tag: String) {
-        ui.waitUntil(15_000) { ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        try {
+            ui.waitUntil(15_000) { ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        } catch (timeout: ComposeTimeoutException) {
+            val tree = ui.onAllNodes(isRoot()).printToString()
+            throw AssertionError("Missing $tag. Current UI: $tree", timeout)
+        }
         ui.waitForIdle()
     }
     private fun tap(tag: String) { await(tag); node(tag).performClick() }
@@ -190,8 +195,13 @@ class CompanionTest {
         await("focused-13"); tap("branch-11"); await("focused-11")
         tap("branch-14"); await("focused-14")
         tap("Groups"); tap("choose-group"); tap("group-2"); await("standing-4")
-        tap("advance-5"); await("focused-11")
-        tap("origin-1"); await("standing-1")
+        await("advance-5")
+        node("advance-5").performScrollTo().assertIsDisplayed()
+            .assertTextContains("Orion").assertTextContains(local(R.string.stage_semi)).performClick()
+        await("focused-11")
+        node("focused-11").assertIsDisplayed()
+        tap("origin-1")
+        await("standing-1")
     }
 
     private fun capture(name: String) {
