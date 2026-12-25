@@ -31,9 +31,11 @@ for i in {1..180}; do
 done
 [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
 adb shell input keyevent 82
-for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+for scale in window_animation_scale transition_animation_scale; do
     adb shell settings put global "$scale" 0
 done
+# Keep Compose motion enabled so screen changes run through their real transitions.
+adb shell settings put global animator_duration_scale 1
 adb install -r -t app/build/outputs/apk/debug/app-debug.apk
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 for device in phone tablet; do
@@ -48,7 +50,7 @@ for device in phone tablet; do
     adb shell settings put system user_rotation 0
     for lang in en de; do
         options=()
-        expected=7
+        expected=10
         if [[ "$lang" == de ]]; then
             options=(-e class 're.turnie.CompanionTest#storeListing')
             expected=1

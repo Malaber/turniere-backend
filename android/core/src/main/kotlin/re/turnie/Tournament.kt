@@ -53,6 +53,8 @@ data class Tournament(
 ) {
     fun next(id: Int) = games.firstOrNull { it.live && it.involves(id) }
         ?: games.firstOrNull { it.state == "not_started" && it.involves(id) }
+    private val groupByGame by lazy { groups.flatMap { group -> group.games.map { it.id to group } }.toMap() }
+    fun groupFor(gameId: Int): Group? = groupByGame[gameId]
     fun ownGroup(id: Int?) = groups.lastOrNull { it.contains(id) && it.games.any { g -> g.live } }
         ?: groups.lastOrNull { it.contains(id) }
     fun feeders(game: Game): List<Game> {

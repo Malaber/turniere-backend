@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
+import android.view.KeyEvent
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import androidx.compose.ui.test.*
@@ -109,6 +110,12 @@ class CompanionTest {
         ui.waitForIdle()
     }
     private fun tap(tag: String) { await(tag); node(tag).performClick() }
+    private fun systemBack(expected: String) {
+        ui.waitForIdle()
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        await(expected)
+        node(expected).assertIsDisplayed()
+    }
     private fun favorite() {
         tap("cup-1"); tap("choose"); tap("follow-1")
         await("court")
@@ -194,6 +201,77 @@ class CompanionTest {
         node("submit-1").assertDoesNotExist()
     }
 
+    @Test fun discoverSearchAndTeamHistorySurviveRecreation() {
+        tap("Saved")
+        tap("find-tournament")
+        await("discover-search")
+        node("discover-search").performTextInput("Summer")
+        tap("cup-1")
+        tap("teams")
+        await("team-search")
+        node("team-search").performTextInput("Orion")
+        tap("team-5")
+        tap("team-group")
+        await("standing-5")
+        requireNotNull(scenario).recreate()
+        await("standing-5")
+        systemBack("team-group")
+        systemBack("team-5")
+        node("team-search").assertTextContains("Orion")
+        node("team-1").assertDoesNotExist()
+        systemBack("choose")
+        systemBack("cup-1")
+        node("discover-search").assertTextContains("Summer")
+        node("back").assertDoesNotExist()
+    }
+
+    @Test fun systemBackRetracesScheduleGroupsAndPlayoffs() {
+        tap("cup-1")
+        tap("schedule")
+        tap("match-1")
+        await("standing-1")
+        systemBack("match-1")
+        tap("back")
+        tap("Groups")
+        tap("choose-group")
+        await("group-search")
+        systemBack("choose-group")
+        ui.waitUntil(5_000) { ui.onAllNodesWithTag("group-search").fetchSemanticsNodes().isEmpty() }
+        tap("choose-group")
+        tap("group-2")
+        await("advance-5")
+        node("advance-5").performScrollTo().performClick()
+        tap("branch-14")
+        await("focused-14")
+        systemBack("focused-11")
+        systemBack("advance-5")
+        node("standing-5").assertExists()
+        systemBack("choose")
+        systemBack("cup-1")
+    }
+
+    @Test fun backReturnsToSavedAndCancelsSignIn() {
+        favorite()
+        systemBack("cup-1")
+        tap("Saved")
+        tap("cup-1")
+        tap("proposals")
+        tap("sign-in")
+        await("email")
+        systemBack("sign-in")
+        systemBack("court")
+        systemBack("cup-1")
+        node("Saved").assertIsSelected()
+        tap("settings")
+        tap("account")
+        await("email")
+        systemBack("account")
+        systemBack("cup-1")
+        node("Saved").assertIsSelected()
+        systemBack("discover-search")
+        node("Discover").assertIsSelected()
+    }
+
     @Test fun bracketAndPoolNavigation() {
         favorite()
         tap("Playoffs")
@@ -243,6 +321,7 @@ class CompanionTest {
         tap("Playoffs")
         await("focused-13")
         capture("03-playoffs")
+        tap("back"); await("court")
         tap("back"); tap("settings"); tap("Dark"); tap("back")
         tap("cup-1"); await("court")
         tap("my-games"); await("follow-team")

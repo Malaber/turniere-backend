@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 
 @Composable fun Settings(store: CompanionStore) {
+    val nav = LocalNavigation.current
     val web = LocalUriHandler.current
     var switch by remember { mutableStateOf(false) }
     Column(Modifier.widthIn(max = 630.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(margins),
@@ -27,7 +28,7 @@ import androidx.compose.ui.unit.dp
         Panel {
             Heading(s(R.string.account_title))
             Caption(s(if (store.server == Server.Live) R.string.account_production else R.string.account_beta))
-            FilledTonalButton({ store.go(Page.Account) }, Modifier.testTag("account")) {
+            FilledTonalButton({ store.playerError = null; nav.open(Page.Account) }, Modifier.testTag("account")) {
                 Text(s(if (store.signedIn) R.string.account_title else R.string.account_sign_in))
             }
         }
@@ -79,7 +80,7 @@ import androidx.compose.ui.unit.dp
     }
 }
 
-@Composable fun Account(store: CompanionStore) {
+@Composable fun Account(store: CompanionStore, onSignedIn: () -> Unit) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     Column(Modifier.widthIn(max = 620.dp).verticalScroll(rememberScrollState()).padding(margins),
@@ -101,7 +102,7 @@ import androidx.compose.ui.unit.dp
                     singleLine = true, label = { Text(s(R.string.account_password)) },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                Button({ store.signIn(email, password); password = "" }, Modifier.fillMaxWidth().testTag("login"),
+                Button({ store.signIn(email, password, onSignedIn); password = "" }, Modifier.fillMaxWidth().testTag("login"),
                     enabled = !store.playerBusy && email.isNotBlank() && password.isNotEmpty()) {
                     Text(s(R.string.account_sign_in))
                 }
@@ -112,11 +113,12 @@ import androidx.compose.ui.unit.dp
 }
 
 @Composable fun Proposals(store: CompanionStore) {
+    val nav = LocalNavigation.current
     LazyColumn(contentPadding = margins, verticalArrangement = gaps) {
         item { Caption(s(R.string.proposal_explanation)) }
         store.playerError?.let { item { Notice(s(it)) } }
         if (!store.signedIn) item {
-            Button({ store.go(Page.Account) }, Modifier.testTag("sign-in")) { Text(s(R.string.account_sign_in)) }
+            Button({ store.playerError = null; nav.open(Page.Account) }, Modifier.testTag("sign-in")) { Text(s(R.string.account_sign_in)) }
         } else {
             item {
                 TextButton(store::loadScores, enabled = !store.playerBusy) { Text(s(R.string.label_refresh)) }

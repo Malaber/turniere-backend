@@ -65,6 +65,16 @@ class CoreTest {
         assertEquals(4, result.games.size)
     }
 
+    @Test fun scheduleLinksUseMatchIdentityEvenWhenTeamsPlayInTwoStages() {
+        val group = tournament.groups.first()
+        val decider = group.games.single { it.decider }
+        val next = group.copy(id = 90, games = listOf(decider.copy(id = 91)))
+        val cup = tournament.copy(groups = listOf(group, next))
+        assertEquals(group, cup.groupFor(decider.id))
+        assertEquals(next, cup.groupFor(91))
+        assertNull(cup.groupFor(99))
+    }
+
     @Test fun routesSemisToFinalAndThird() {
         val games = (0..3).map { tournament.games.first().copy(id = it, level = 1 - it / 2, position = it % 2) }
         val cup = tournament.copy(bracket = games)

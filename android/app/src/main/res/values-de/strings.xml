@@ -146,4 +146,7 @@
     <string name="server_beta">Beta-Server verwenden</string>
     <string name="label_refresh">Aktualisieren</string>
     <string name="no_live">Zurzeit läuft kein Spiel.</string>
+    <string name="nav_back">Zurück</string>
+    <string name="group_standings">Tabelle der Gruppe %1$d</string>
+    <string name="find_tournament">Turnier finden</string>
 </resources>

@@ -4,7 +4,7 @@ package re.turnie
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
+import androidx.navigation.compose.rememberNavController
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -96,49 +96,61 @@ val gold = Color(0xFFFFD570)
             isAppearanceLightNavigationBars = !night
         }
     }
-    BackHandler(enabled = store.canBack) { store.back() }
-    val owner = LocalLifecycleOwner.current
-    LaunchedEffect(owner, store.page, store.signedIn) {
-        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            when (store.page) {
-                Page.Tournament, Page.Team, Page.Schedule, Page.Proposals -> {
-                    while (true) {
-                        store.refresh()
-                        if (store.page == Page.Proposals && store.signedIn) store.loadScores()
-                        delay(20_000)
-                    }
-                }
-                else -> Unit
+    MaterialTheme(colorScheme = if (night) dark else light) {
+        key(store.server) {
+            val controller = rememberNavController()
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                CompanionNavHost(controller, store, wide = maxWidth >= 720.dp)
             }
         }
     }
-    MaterialTheme(colorScheme = if (night) dark else light) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val wide = maxWidth >= 720.dp
-            val root = !store.canBack
-            Row {
-                if (wide && root) NavigationRail(Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))) {
-                    NavigationItems(store, null)
+}
+
+@Composable
+fun Destination(store: CompanionStore, page: Page, id: Int?, wide: Boolean, onSignedIn: () -> Unit) {
+    val owner = LocalLifecycleOwner.current
+    val team = if (page == Page.Team) store.data?.teams?.find { it.id == id } else null
+    LaunchedEffect(owner, store.signedIn) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // Wait for Back to finish. A cancelled gesture still needs the tournament.
+            if (page.root) store.leaveTournament()
+            if (page in listOf(Page.Tournament, Page.Groups, Page.Playoffs, Page.Team, Page.Schedule, Page.Proposals)) {
+                // Opening a tournament already starts a request. Keep its refresh
+                // cadence when moving between sections.
+                val age = System.currentTimeMillis() - store.updated
+                val wait = if (store.updated == 0L || store.error != null) 20_000L
+                    else (20_000L - age).coerceIn(0L, 20_000L)
+                if (page == Page.Proposals && store.signedIn && wait > 0) store.loadScores()
+                delay(wait)
+                while (true) {
+                    store.refresh()
+                    if (page == Page.Proposals && store.signedIn) store.loadScores()
+                    delay(20_000)
                 }
-                Scaffold(
-                    topBar = { AppBar(store) },
-                    bottomBar = {
-                        if (root && !wide) NavigationBar { NavigationItems(store, this) }
-                    }
-                ) { insets ->
-                    Column(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding(),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (store.server == Server.Beta) Notice(s(R.string.account_beta))
-                        store.storageError?.let { Notice(s(it)) }
-                        Box(Modifier.widthIn(max = if (wide) 1120.dp else 680.dp).fillMaxSize()) {
-                            when (store.page) {
-                                Page.Saved, Page.Discover -> Home(store, wide)
-                                Page.Settings -> Settings(store)
-                                Page.Account -> Account(store)
-                                Page.Proposals -> Proposals(store)
-                                else -> TournamentScreen(store, wide)
-                            }
-                        }
+            }
+        }
+    }
+    Row {
+        if (wide && page.root) NavigationRail(Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))) {
+            NavigationItems(page, null)
+        }
+        Scaffold(
+            topBar = { AppBar(store, page, team) },
+            bottomBar = {
+                if (page.root && !wide) NavigationBar { NavigationItems(page, this) }
+            }
+        ) { insets ->
+            Column(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding(),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                if (store.server == Server.Beta) Notice(s(R.string.account_beta))
+                store.storageError?.let { Notice(s(it)) }
+                Box(Modifier.widthIn(max = if (wide) 1120.dp else 680.dp).fillMaxSize()) {
+                    when (page) {
+                        Page.Saved, Page.Discover -> Home(store, wide, page)
+                        Page.Settings -> Settings(store)
+                        Page.Account -> Account(store, onSignedIn)
+                        Page.Proposals -> Proposals(store)
+                        else -> TournamentScreen(store, wide, page, id, team)
                     }
                 }
             }
@@ -146,7 +158,8 @@ val gold = Color(0xFFFFD570)
     }
 }
 
-@Composable private fun NavigationItems(store: CompanionStore, bar: RowScope?) {
+@Composable private fun NavigationItems(selected: Page, bar: RowScope?) {
+    val nav = LocalNavigation.current
     listOf(Page.Discover, Page.Saved).forEach { page ->
         val discover = page == Page.Discover
         val label = s(if (discover) R.string.tab_discover else R.string.tab_saved)
@@ -154,36 +167,38 @@ val gold = Color(0xFFFFD570)
             Icon(if (discover) Icons.Default.Search else Icons.Default.Star, null)
         }
         val text: @Composable () -> Unit = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-        val click = { store.home(page) }
+        val click = { if (selected != page) nav.home(page) }
         val modifier = Modifier.testTag(page.name)
-        if (bar == null) NavigationRailItem(store.page == page, click, icon, modifier, label = text)
-        else bar.NavigationBarItem(store.page == page, click, icon, modifier, label = text)
+        if (bar == null) NavigationRailItem(selected == page, click, icon, modifier, label = text)
+        else bar.NavigationBarItem(selected == page, click, icon, modifier, label = text)
     }
 }
 
-@Composable private fun AppBar(store: CompanionStore) {
+@Composable private fun AppBar(store: CompanionStore, page: Page, team: Team?) {
+    val nav = LocalNavigation.current
     val context = LocalContext.current
-    val title = when (store.page) {
+    val title = when (page) {
         Page.Discover -> s(R.string.app_name)
         Page.Saved -> s(R.string.tab_saved)
         Page.Account -> s(R.string.account_title)
         Page.Settings -> s(R.string.settings_title)
         Page.Proposals -> s(R.string.proposal_title)
+        Page.Choose -> s(R.string.favorite_choose)
         Page.Teams -> s(R.string.team_browse)
         Page.Schedule -> s(R.string.all_games)
-        Page.Team -> store.team?.name.orEmpty()
-        Page.Tournament -> store.data?.info?.name ?: s(R.string.tournament_title)
+        Page.Team -> team?.name ?: s(R.string.team_browse)
+        Page.Tournament, Page.Groups, Page.Playoffs -> store.data?.info?.name ?: s(R.string.tournament_title)
     }
     TopAppBar(
         title = { Text(title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
-            if (store.canBack) IconButton(onClick = store::back, modifier = Modifier.testTag("back")) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, s(R.string.nav_previous))
+            if (!page.root) IconButton(onClick = nav::back, modifier = Modifier.testTag("back")) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, s(R.string.nav_back))
             }
         },
         actions = {
-            if (store.page == Page.Tournament && store.data != null) {
-                IconButton({ store.go(Page.Teams) }, Modifier.testTag("teams")) {
+            if (page in listOf(Page.Tournament, Page.Groups, Page.Playoffs) && store.data != null) {
+                IconButton({ nav.open(Page.Teams) }, Modifier.testTag("teams")) {
                     Icon(Icons.Default.Search, s(R.string.team_search))
                 }
                 IconButton({
@@ -191,8 +206,8 @@ val gold = Color(0xFFFFD570)
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND)
                         .setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), null))
                 }) { Icon(Icons.Default.Share, s(R.string.share)) }
-            } else if (!store.canBack) {
-                IconButton({ store.go(Page.Settings) }, Modifier.testTag("settings")) {
+            } else if (page.root) {
+                IconButton({ nav.open(Page.Settings) }, Modifier.testTag("settings")) {
                     Icon(Icons.Default.Settings, s(R.string.settings_title))
                 }
             }
@@ -249,11 +264,13 @@ val gold = Color(0xFFFFD570)
 val margins = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp)
 val gaps = Arrangement.spacedBy(12.dp)
 
-@Composable private fun Home(store: CompanionStore, wide: Boolean) {
-    val discover = store.page == Page.Discover
+@Composable private fun Home(store: CompanionStore, wide: Boolean, page: Page) {
+    val nav = LocalNavigation.current
+    val discover = page == Page.Discover
     var search by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
     var remove by remember { mutableStateOf<Int?>(null) }
+    val open = { if (store.open(code)) nav.open(Page.Tournament) }
     val rows = if (discover) store.index.filter { it.name.contains(search,true) ||
         it.code.contains(search,true) || it.location?.contains(search,true) == true } else emptyList()
     val intro: @Composable () -> Unit = {
@@ -274,9 +291,9 @@ val gaps = Arrangement.spacedBy(12.dp)
                             unfocusedTextColor = Color(0xFF0C254B), cursorColor = Color(0xFF154FAD),
                             unfocusedBorderColor = Color.Transparent),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                        keyboardActions = KeyboardActions(onGo = { store.open(code) }),
+                        keyboardActions = KeyboardActions(onGo = { open() }),
                         trailingIcon = {
-                            FilledIconButton({ store.open(code) }, Modifier.testTag("open")) {
+                            FilledIconButton(open, Modifier.testTag("open")) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowForward, s(R.string.home_open))
                             }
                         })
@@ -287,7 +304,7 @@ val gaps = Arrangement.spacedBy(12.dp)
             Panel {
                 Heading(s(R.string.account_nudge_title))
                 Caption(s(R.string.account_nudge_body))
-                Button({ store.go(Page.Account) }) { Text(s(R.string.account_sign_in)) }
+                Button({ nav.open(Page.Account) }) { Text(s(R.string.account_sign_in)) }
                 TextButton(store::dismissNudge, Modifier.testTag("dismiss")) { Text(s(R.string.account_nudge_dismiss)) }
             }
         }
@@ -299,7 +316,7 @@ val gaps = Arrangement.spacedBy(12.dp)
                 item {
                     Heading(s(R.string.home_public))
                     Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), singleLine = true,
+                    OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth().testTag("discover-search"), singleLine = true,
                         shape = RoundedCornerShape(28.dp), placeholder = { Text(s(R.string.home_search)) },
                         leadingIcon = { Icon(Icons.Default.Search, null) })
                 }
@@ -308,8 +325,13 @@ val gaps = Arrangement.spacedBy(12.dp)
                 items(rows, key = { it.id }) { row -> CupRow(row, null, null, store) }
             } else {
                 if (store.saved.isEmpty()) item {
-                    Heading(s(R.string.saved_empty_title))
-                    Caption(s(R.string.saved_empty_body))
+                    Panel {
+                        Heading(s(R.string.saved_empty_title))
+                        Caption(s(R.string.saved_empty_body))
+                        FilledTonalButton({ nav.home(Page.Discover) }, Modifier.testTag("find-tournament")) {
+                            Text(s(R.string.find_tournament))
+                        }
+                    }
                 }
                 items(store.saved, key = { it.info.id }) { saved ->
                     CupRow(saved.info, saved, { remove = saved.info.id }, store)
@@ -333,7 +355,8 @@ val gaps = Arrangement.spacedBy(12.dp)
 }
 
 @Composable private fun CupRow(row: Summary, saved: Saved?, remove: (() -> Unit)?, store: CompanionStore) {
-    Surface({ store.open(row.code, row) }, Modifier.fillMaxWidth().testTag("cup-${row.id}"),
+    val nav = LocalNavigation.current
+    Surface({ if (store.open(row.code, row)) nav.open(Page.Tournament) }, Modifier.fillMaxWidth().testTag("cup-${row.id}"),
         color = colors.surfaceContainerLow, shape = RoundedCornerShape(20.dp)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {

@@ -146,4 +146,7 @@
     <string name="server_beta">Use beta server</string>
     <string name="label_refresh">Refresh</string>
     <string name="no_live">No live matches right now.</string>
+    <string name="nav_back">Back</string>
+    <string name="group_standings">Group %1$d standings</string>
+    <string name="find_tournament">Find a tournament</string>
 </resources>

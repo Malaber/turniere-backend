@@ -33,7 +33,9 @@ import java.time.Instant
 import java.util.Locale
 import kotlin.math.max
 
-@Composable fun TournamentScreen(store: CompanionStore, wide: Boolean) {
+@Composable
+fun TournamentScreen(store: CompanionStore, wide: Boolean, page: Page, id: Int?, team: Team?) {
+    val nav = LocalNavigation.current
     val cup = store.data
     if (cup == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -42,36 +44,42 @@ import kotlin.math.max
         return
     }
     val sections = buildList {
-        add(Section.Overview)
-        if (cup.groups.isNotEmpty()) add(Section.Groups)
-        if (cup.bracket.isNotEmpty()) add(Section.Playoffs)
+        add(Page.Tournament)
+        if (cup.groups.isNotEmpty()) add(Page.Groups)
+        if (cup.bracket.isNotEmpty()) add(Page.Playoffs)
     }
-    val active = store.section.takeIf { it in sections } ?: Section.Overview
+    val overview = page == Page.Tournament
+    val active = if (page in sections) page else Page.Tournament
     Column {
-        if (store.page == Page.Tournament && sections.size > 1) {
+        if ((overview || page == Page.Groups || page == Page.Playoffs) && sections.size > 1) {
             PrimaryTabRow(selectedTabIndex = sections.indexOf(active)) {
                 sections.forEach { part ->
-                    Tab(active == part, { store.show(part) }, Modifier.testTag(part.name), text = {
-                        Text(s(when (part) {
-                            Section.Overview -> R.string.section_overview
-                            Section.Groups -> R.string.section_groups
-                            Section.Playoffs -> R.string.section_playoffs
-                        }), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val (tag, label) = when (part) {
+                        Page.Groups -> "Groups" to R.string.section_groups
+                        Page.Playoffs -> "Playoffs" to R.string.section_playoffs
+                        else -> "Overview" to R.string.section_overview
+                    }
+                    Tab(active == part, {
+                        if (part != active) when (part) {
+                            Page.Groups -> nav.section(part, (cup.ownGroup(store.favorite?.id) ?: cup.groups.first()).id)
+                            Page.Playoffs -> cup.initialGame(store.favorite?.id)?.let { nav.section(part, it.id) }
+                            else -> nav.section(Page.Tournament)
+                        }
+                    }, Modifier.testTag(tag), text = {
+                        Text(s(label), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     })
                 }
             }
         }
         store.error?.let { Notice(s(R.string.offline, s(it)), store::refresh) }
         PullToRefreshBox(store.busy && store.updated == 0L, store::refresh, Modifier.fillMaxSize()) {
-            when (store.page) {
-                Page.Teams -> Teams(store, cup)
-                Page.Team -> Schedule(store, cup, store.team, wide)
-                Page.Schedule -> Schedule(store, cup, null, wide)
-                else -> when (active) {
-                    Section.Overview -> Overview(store, cup, wide)
-                    Section.Groups -> Groups(store, cup, wide)
-                    Section.Playoffs -> Bracket(store, cup, wide)
-                }
+            when {
+                page == Page.Teams || page == Page.Choose -> Teams(store, cup, page == Page.Choose)
+                page == Page.Team && team == null -> Caption(s(R.string.team_pending))
+                page == Page.Team || page == Page.Schedule -> Schedule(store, cup, team, wide)
+                active == Page.Groups -> Groups(store, cup, wide, id)
+                active == Page.Playoffs -> Bracket(store, cup, wide, id)
+                else -> Overview(store, cup, wide)
             }
         }
     }
@@ -125,6 +133,7 @@ import kotlin.math.max
 }
 
 @Composable private fun Favorite(store: CompanionStore, cup: Tournament) {
+    val nav = LocalNavigation.current
     val team = store.favorite
     val game = team?.let { cup.next(it.id) }
     val group = cup.ownGroup(team?.id)
@@ -133,12 +142,12 @@ import kotlin.math.max
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Star, null, Modifier.size(19.dp), tint = gold)
             Text(s(R.string.favorite_title), Modifier.weight(1f).padding(start = 7.dp), style = type.labelLarge, color = gold)
-            if (team != null) TextButton({ store.go(Page.Teams) }, Modifier.testTag("choose"),
+            if (team != null) TextButton({ nav.open(Page.Choose) }, Modifier.testTag("choose"),
                 colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(s(R.string.team_change)) }
         }
         if (team == null) {
             Text(s(R.string.favorite_hint), style = type.titleLarge)
-            FilledTonalButton({ store.go(Page.Teams) }, Modifier.testTag("choose")) { Text(s(R.string.favorite_choose)) }
+            FilledTonalButton({ nav.open(Page.Choose) }, Modifier.testTag("choose")) { Text(s(R.string.favorite_choose)) }
         } else {
             Text(team.name, style = type.headlineMedium, fontWeight = FontWeight.Bold)
             if (game != null) {
@@ -154,7 +163,7 @@ import kotlin.math.max
                 }
             } else Text(s(if (standing?.needsDecider == true) R.string.group_needed else R.string.match_no_next))
             if (group != null) {
-                Surface({ store.show(Section.Groups, group.id) }, Modifier.fillMaxWidth().testTag("my-group"),
+                Surface({ nav.open(Page.Groups, group.id) }, Modifier.fillMaxWidth().testTag("my-group"),
                     shape = RoundedCornerShape(14.dp), color = Color.White.copy(alpha = .14f), contentColor = Color.White) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(listOfNotNull(s(R.string.group_number, group.number), standing?.let { s(R.string.rank, it.rank) },
@@ -163,17 +172,18 @@ import kotlin.math.max
                     }
                 }
             }
-            TextButton({ store.showTeam(team) }, Modifier.testTag("my-games"),
+            TextButton({ nav.open(Page.Team, team.id) }, Modifier.testTag("my-games"),
                 colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(s(R.string.team_all_matches)) }
         }
     }
 }
 
 @Composable private fun Overview(store: CompanionStore, cup: Tournament, wide: Boolean) {
+    val nav = LocalNavigation.current
     val web = LocalUriHandler.current
     val primary: @Composable () -> Unit = {
         Favorite(store, cup)
-        if (cup.proposals) FilledTonalButton({ store.go(Page.Proposals) },
+        if (cup.proposals) FilledTonalButton({ store.playerError = null; nav.open(Page.Proposals) },
             Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("proposals")) { Text(s(R.string.proposal_title)) }
         Timer(cup)
     }
@@ -181,7 +191,7 @@ import kotlin.math.max
         val final = cup.bracket.firstOrNull { it.level == 0 && !it.third && it.state == "finished" }
         val winner = final?.winner
         if (final != null && winner != null && cup.games.none { it.live && it.level < 0 }) {
-            Panel(Modifier.clickable { store.show(Section.Playoffs, final.id) }) {
+            Panel(Modifier.clickable { nav.open(Page.Playoffs, final.id) }) {
                 Caption(s(R.string.playoff_winner))
                 Text("★  " + winner.name, style = type.titleLarge, color = colors.primary)
             }
@@ -201,12 +211,15 @@ import kotlin.math.max
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(s(R.string.matches_live), Modifier.weight(1f), style = type.titleMedium, fontWeight = FontWeight.Bold)
-                    TextButton({ store.go(Page.Schedule) }, Modifier.testTag("schedule")) { Text(s(R.string.all_games)) }
+                    TextButton({ nav.open(Page.Schedule) }, Modifier.testTag("schedule")) { Text(s(R.string.all_games)) }
                 }
             }
             val live = cup.games.filter { it.live }
             if (live.isEmpty()) item { Caption(s(R.string.no_live)) }
-            items(live, key = { it.id }) { GameCard(it, store.favorite?.id) }
+            items(live, key = { it.id }) { game ->
+                GameCard(game, store.favorite?.id, Modifier.testTag("live-${game.id}"),
+                    action = nav.matchAction(cup, game))
+            }
             if (!wide) item { Column(verticalArrangement = gaps) { info() } }
         }
     }
@@ -227,74 +240,122 @@ import kotlin.math.max
     }
 }
 
-@Composable private fun Teams(store: CompanionStore, cup: Tournament) {
+@Composable private fun Teams(store: CompanionStore, cup: Tournament, choosing: Boolean) {
+    val nav = LocalNavigation.current
     var query by rememberSaveable { mutableStateOf("") }
+    val results = cup.teams.filter { it.name.contains(query.trim(), true) }.sortedBy { it.name.lowercase() }
     Column(Modifier.padding(horizontal = 16.dp)) {
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag("team-search"), singleLine = true,
             label = { Text(s(R.string.team_search)) }, shape = RoundedCornerShape(20.dp))
         LazyColumn {
-            items(cup.teams.filter { it.name.contains(query, true) }.sortedBy { it.name.lowercase() }, key = { it.id }) { team ->
-                ListItem(modifier = Modifier.clickable { store.showTeam(team) }.testTag("team-${team.id}"),
+            if (results.isEmpty()) item { Caption(s(R.string.no_results), Modifier.padding(16.dp)) }
+            items(results, key = { it.id }) { team ->
+                val selected = team.id == store.favorite?.id
+                ListItem(modifier = Modifier.clickable {
+                    if (choosing) {
+                        store.follow(team)
+                        nav.section(Page.Tournament)
+                    } else nav.open(Page.Team, team.id)
+                }.testTag(if (choosing) "follow-${team.id}" else "team-${team.id}"),
                     headlineContent = { Text(team.name) }, trailingContent = {
-                        val selected = team.id == store.favorite?.id
-                        IconButton({ store.follow(if (selected) null else team) }, Modifier.testTag("follow-${team.id}")) {
-                            Icon(if (selected) Icons.Default.Star else Icons.Default.Add,
-                                s(if (selected) R.string.favorite_remove else R.string.team_follow), tint = colors.primary)
-                        }
+                        if (choosing) RadioButton(selected, onClick = null)
+                        else Icon(Icons.AutoMirrored.Filled.ArrowForward, null)
                     })
+            }
+            if (choosing && store.favorite != null) item {
+                TextButton({ store.follow(null); nav.section(Page.Tournament) }) {
+                    Text(s(R.string.favorite_remove))
+                }
             }
         }
     }
 }
 
+private fun Navigation.matchAction(cup: Tournament, game: Game): (() -> Unit)? {
+    if (game.level >= 0) return { open(Page.Playoffs, game.id) }
+    val group = cup.groupFor(game.id) ?: return null
+    return { open(Page.Groups, group.id) }
+}
+
 @Composable private fun Schedule(store: CompanionStore, cup: Tournament, team: Team?, wide: Boolean) {
+    val nav = LocalNavigation.current
     val games = if (team == null) cup.games else cup.games.filter { it.involves(team.id) }
-    val pools = remember(cup.groups) {
-        cup.groups.flatMap { group -> group.games.map { it.id to group } }.toMap()
-    }
     LazyVerticalGrid(columns = GridCells.Fixed(if (wide) 2 else 1), contentPadding = margins,
         verticalArrangement = gaps, horizontalArrangement = gaps) {
         if (team != null) item(span = { GridItemSpan(maxLineSpan) }) {
             val selected = store.favorite?.id == team.id
-            FilledTonalButton({ store.follow(if (selected) null else team) }, Modifier.testTag("follow-team")) {
-                Text(s(if (selected) R.string.favorite_remove else R.string.team_follow))
+            Column(verticalArrangement = gaps) {
+                FilledTonalButton({
+                    store.follow(if (selected) null else team)
+                    nav.section(Page.Tournament)
+                }, Modifier.testTag("follow-team")) {
+                    Text(s(if (selected) R.string.favorite_remove else R.string.team_follow))
+                }
+                cup.ownGroup(team.id)?.let { group ->
+                    OutlinedButton({ nav.open(Page.Groups, group.id) }, Modifier.testTag("team-group")) {
+                        Text(s(R.string.group_standings, group.number))
+                    }
+                }
             }
         }
         if (games.isEmpty()) item { Caption(s(R.string.matches_empty)) }
         gridItems(games, key = { it.id }) { game ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val group = pools[game.id]
-                val open: (() -> Unit)? = when {
-                    game.level >= 0 -> { { store.show(Section.Playoffs, game.id) } }
-                    group != null -> { { store.show(Section.Groups, group.id) } }
-                    else -> null
-                }
+                val group = cup.groupFor(game.id)
                 Heading(if (group == null) stageTitle(game) else s(R.string.stage_pool, stageTitle(game), s(R.string.group_number, group.number)))
-                GameCard(game, store.favorite?.id, action = open)
+                GameCard(game, store.favorite?.id, Modifier.testTag("match-${game.id}"), action = nav.matchAction(cup, game))
             }
         }
     }
 }
 
-@Composable private fun Groups(store: CompanionStore, cup: Tournament, wide: Boolean) {
+@Composable private fun Groups(store: CompanionStore, cup: Tournament, wide: Boolean, id: Int?) {
+    var groupId by rememberSaveable(id) { mutableStateOf(id) }
     val mine = cup.ownGroup(store.favorite?.id)
-    val group = cup.groups.find { it.id == store.groupId } ?: mine ?: cup.groups.first()
-    val current = cup.groups.indexOf(group)
+    val selectedGroup = cup.groups.find { it.id == groupId } ?: mine ?: cup.groups.first()
     var choose by remember { mutableStateOf(false) }
+    AnimatedContent(selectedGroup, contentKey = { it.id }, label = "standings") { group ->
+        GroupContents(store, cup, wide, group, { groupId = it }, { choose = true })
+    }
+    if (choose) {
+        var query by rememberSaveable { mutableStateOf("") }
+        ModalBottomSheet({ choose = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp).imePadding()) {
+                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag("group-search"),
+                    label = { Text(s(R.string.group_search)) }, singleLine = true)
+                LazyColumn {
+                    items(cup.groups.filter { it.number.toString().contains(query) ||
+                        it.rows.any { row -> row.team.name.contains(query, true) } }) { entry ->
+                        ListItem(headlineContent = { Text(s(R.string.group_number, entry.number)) },
+                            supportingContent = { Text(entry.rows.joinToString(" · ") { it.team.name }, maxLines = 2,
+                                overflow = TextOverflow.Ellipsis) },
+                            modifier = Modifier.testTag("group-${entry.id}").clickable { groupId = entry.id; choose = false })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun GroupContents(store: CompanionStore, cup: Tournament, wide: Boolean,
+                                      group: Group, move: (Int) -> Unit, choose: () -> Unit) {
+    val nav = LocalNavigation.current
+    val mine = cup.ownGroup(store.favorite?.id)
+    val current = cup.groups.indexOfFirst { it.id == group.id }
     val table: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ store.groupId = cup.groups[current-1].id }, enabled = current > 0) {
+            IconButton({ move(cup.groups[current-1].id) }, enabled = current > 0) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, s(R.string.nav_previous))
             }
-            FilledTonalButton({ choose = true }, Modifier.weight(1f).testTag("choose-group")) {
+            FilledTonalButton(choose, Modifier.weight(1f).testTag("choose-group")) {
                 Text(s(R.string.group_number, group.number))
                 Icon(Icons.Default.ArrowDropDown, s(R.string.group_choose))
             }
-            IconButton({ store.groupId = cup.groups[current+1].id }, enabled = current < cup.groups.lastIndex) {
+            IconButton({ move(cup.groups[current+1].id) }, enabled = current in 0 until cup.groups.lastIndex) {
                 Icon(Icons.AutoMirrored.Filled.ArrowForward, s(R.string.nav_next))
             }
         }
-        if (mine != null && mine != group) TextButton({ store.groupId = mine.id }) { Text(s(R.string.group_mine)) }
+        if (mine != null && mine != group) TextButton({ move(mine.id) }) { Text(s(R.string.group_mine)) }
         Panel {
             Heading(s(R.string.section_standings))
             Row {
@@ -304,7 +365,7 @@ import kotlin.math.max
             }
             group.rows.forEach { row ->
                 val selected = row.team.id == store.favorite?.id
-                Surface({ store.showTeam(row.team) }, Modifier.fillMaxWidth().testTag("standing-${row.team.id}"),
+                Surface({ nav.open(Page.Team, row.team.id) }, Modifier.fillMaxWidth().testTag("standing-${row.team.id}"),
                     shape = RoundedCornerShape(14.dp), color = if (selected) colors.primaryContainer else Color.Transparent) {
                     Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(row.rank.toString(), Modifier.width(28.dp), fontWeight = FontWeight.Bold)
@@ -338,7 +399,7 @@ import kotlin.math.max
                 Panel {
                     Heading(s(R.string.group_next))
                     advancing.forEach { (team, first) ->
-                        TextButton({ store.show(Section.Playoffs, first.id) },
+                        TextButton({ nav.open(Page.Playoffs, first.id) },
                             Modifier.fillMaxWidth().testTag("advance-${team.id}")) {
                             Text(team.name, Modifier.weight(1f))
                             Text(stageTitle(first))
@@ -352,77 +413,57 @@ import kotlin.math.max
             items(games, key = { it.id }) { GameCard(it, store.favorite?.id) }
         }
     }
-    key(group.id) {
-        if (wide) Row {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(margins), verticalArrangement = gaps) { table() }
-            Box(Modifier.weight(1f)) { matches() }
-        } else matches()
-    }
-    if (choose) {
-        var query by rememberSaveable { mutableStateOf("") }
-        ModalBottomSheet({ choose = false }) {
-            Column(Modifier.fillMaxWidth().padding(16.dp).imePadding()) {
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag("group-search"),
-                    label = { Text(s(R.string.group_search)) }, singleLine = true)
-                LazyColumn {
-                    items(cup.groups.filter { it.number.toString().contains(query) ||
-                        it.rows.any { row -> row.team.name.contains(query, true) } }) { entry ->
-                        ListItem(headlineContent = { Text(s(R.string.group_number, entry.number)) },
-                            supportingContent = { Text(entry.rows.joinToString(" · ") { it.team.name }, maxLines = 2,
-                                overflow = TextOverflow.Ellipsis) },
-                            modifier = Modifier.testTag("group-${entry.id}").clickable { store.groupId = entry.id; choose = false })
+    if (wide) Row {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(margins), verticalArrangement = gaps) { table() }
+        Box(Modifier.weight(1f)) { matches() }
+    } else matches()
+}
+
+@Composable private fun Bracket(store: CompanionStore, cup: Tournament, wide: Boolean, id: Int?) {
+    val nav = LocalNavigation.current
+    val current = cup.bracket.firstOrNull { it.id == id } ?: cup.initialGame(store.favorite?.id) ?: return
+    val focused: @Composable () -> Unit = {
+        val game = current
+        Column(verticalArrangement = gaps) {
+            val peers = cup.bracket.filter { it.level == game.level }
+            val index = peers.indexOfFirst { it.id == game.id }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ nav.open(Page.Playoffs, peers[index - 1].id) }, enabled = index > 0) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, s(R.string.nav_previous))
+                }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Heading(stageTitle(game))
+                    if (game.level > 0) Caption(s(R.string.match_number, game.position + 1))
+                }
+                IconButton({ nav.open(Page.Playoffs, peers[index + 1].id) }, enabled = index in 0 until peers.lastIndex) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, s(R.string.nav_next))
+                }
+            }
+            GameCard(game, store.favorite?.id, Modifier.testTag("focused-${game.id}"))
+            val feeders = cup.feeders(game)
+            if (feeders.isNotEmpty()) {
+                Text(stageTitle(feeders.first()), style = type.labelLarge, color = colors.primary)
+                feeders.forEach { Branch(it, store) }
+            }
+            if (feeders.isEmpty()) game.scores.forEach { score ->
+                val team = score.team
+                val group = cup.ownGroup(team?.id)
+                if (group != null && team != null) {
+                    TextButton({ nav.open(Page.Groups, group.id) }, Modifier.testTag("origin-${team.id}")) {
+                        Text(s(R.string.group_number, group.number) + "  ·  " + team.name)
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable private fun Bracket(store: CompanionStore, cup: Tournament, wide: Boolean) {
-    val current = cup.bracket.firstOrNull { it.id == store.gameId } ?: cup.initialGame(store.favorite?.id) ?: return
-    val focused: @Composable () -> Unit = {
-        AnimatedContent(current, label = "playoff") { game ->
-            Column(verticalArrangement = gaps) {
-                val peers = cup.bracket.filter { it.level == game.level }
-                val index = peers.indexOfFirst { it.id == game.id }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ store.gameId = peers[index - 1].id }, enabled = index > 0) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, s(R.string.nav_previous))
-                    }
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Heading(stageTitle(game))
-                        if (game.level > 0) Caption(s(R.string.match_number, game.position + 1))
-                    }
-                    IconButton({ store.gameId = peers[index + 1].id }, enabled = index in 0 until peers.lastIndex) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, s(R.string.nav_next))
-                    }
-                }
-                GameCard(game, store.favorite?.id, Modifier.testTag("focused-${game.id}"))
-                val feeders = cup.feeders(game)
-                if (feeders.isNotEmpty()) {
-                    Text(stageTitle(feeders.first()), style = type.labelLarge, color = colors.primary)
-                    feeders.forEach { Branch(it, store) }
-                }
-                if (feeders.isEmpty()) game.scores.forEach { score ->
-                    val team = score.team
-                    val group = cup.ownGroup(team?.id)
-                    if (group != null && team != null) {
-                        TextButton({ store.show(Section.Groups, group.id) }, Modifier.testTag("origin-${team.id}")) {
-                            Text(s(R.string.group_number, group.number) + "  ·  " + team.name)
-                        }
-                    }
-                }
-                cup.destinations(game).forEach {
-                    Caption(s(if (it.third) R.string.playoff_loss else R.string.playoff_win))
-                    Branch(it, store)
-                }
-                val favorite = store.favorite
-                if (favorite != null && cup.bracket.any { it.involves(favorite.id) }) {
-                    FilledTonalButton({ store.showTeam(favorite) }, Modifier.testTag("playoff-path")) {
-                        Icon(Icons.Default.Star, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(s(R.string.playoff_path))
-                    }
+            cup.destinations(game).forEach {
+                Caption(s(if (it.third) R.string.playoff_loss else R.string.playoff_win))
+                Branch(it, store)
+            }
+            val favorite = store.favorite
+            if (favorite != null && cup.bracket.any { it.involves(favorite.id) }) {
+                FilledTonalButton({ nav.open(Page.Team, favorite.id) }, Modifier.testTag("playoff-path")) {
+                    Icon(Icons.Default.Star, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(s(R.string.playoff_path))
                 }
             }
         }
@@ -446,7 +487,8 @@ import kotlin.math.max
 }
 
 @Composable private fun Branch(game: Game, store: CompanionStore, prefix: String = "branch") {
-    Surface({ store.gameId = game.id }, Modifier.fillMaxWidth().testTag("$prefix-${game.id}"),
+    val nav = LocalNavigation.current
+    Surface({ nav.open(Page.Playoffs, game.id) }, Modifier.fillMaxWidth().testTag("$prefix-${game.id}"),
         color = if (game.involves(store.favorite?.id)) colors.primaryContainer else colors.surfaceContainerLow,
         shape = RoundedCornerShape(16.dp)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
