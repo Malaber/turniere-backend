@@ -53,8 +53,19 @@ final class TurniereUITests: XCTestCase {
         XCTAssertTrue(app.buttons["team-2"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["team-1"].exists)
         XCTAssertEqual(app.searchFields.firstMatch.value as? String, "Gold")
-        app.buttons["Done"].tap()
-        XCTAssertTrue(app.buttons["open-teams"].waitForExistence(timeout: 5))
+        // Compact widths restore active search on Back. Close ends search
+        // before the navigation bar offers the sheet's Done action again.
+        let done = app.buttons["Done"]
+        if !done.exists {
+            let close = app.buttons.matching(NSPredicate(format: "label IN %@", ["Close", "Cancel"])).firstMatch
+            XCTAssertTrue(close.waitForExistence(timeout: 5))
+            close.tap()
+            XCTAssertTrue(app.buttons["team-1"].waitForExistence(timeout: 5))
+        }
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        XCTAssertTrue(app.buttons["team-2"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["open-teams"].isHittable)
         XCTAssertFalse(app.buttons["All team matches"].exists)
     }
 
