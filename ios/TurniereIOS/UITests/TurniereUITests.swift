@@ -11,6 +11,96 @@ final class TurniereUITests: XCTestCase {
         XCTAssertTrue(app.buttons["choose-team"].waitForExistence(timeout: 10))
     }
 
+    private func launchJourney(bracket: Bool = false) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["--demo", "--reset-demo", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        if bracket { app.launchArguments.append("--demo-bracket") }
+        app.launch()
+        return app
+    }
+
+    private func back(in app: XCUIApplication, from title: String) {
+        let bar = app.navigationBars[title]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        // Back is the leading system button. Done would dismiss the whole sheet.
+        bar.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 5))
+    }
+
+    func testFindTournamentAndReturnToFilteredTeams() {
+        let app = launchJourney()
+        defer { app.terminate() }
+        app.buttons["My tournaments"].firstMatch.tap()
+        let find = app.buttons["find-tournament"]
+        XCTAssertTrue(find.waitForExistence(timeout: 5))
+        if !find.isHittable { app.swipeUp() }
+        find.tap()
+        openDemoTournament(app)
+        app.buttons["open-teams"].tap()
+        let search = app.searchFields["Search teams"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Gold")
+        XCTAssertTrue(app.buttons["team-1"].waitForNonExistence(timeout: 5))
+        app.buttons["team-2"].tap()
+        let group = app.buttons["team-group-1"]
+        XCTAssertTrue(group.waitForExistence(timeout: 5))
+        group.tap()
+        XCTAssertTrue(app.buttons["standing-2"].waitForExistence(timeout: 5))
+        back(in: app, from: "Groups")
+        XCTAssertTrue(group.waitForExistence(timeout: 5))
+        back(in: app, from: "Team matches")
+        XCTAssertTrue(app.buttons["team-2"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["team-1"].exists)
+        XCTAssertEqual(app.searchFields.firstMatch.value as? String, "Gold")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["open-teams"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["All team matches"].exists)
+    }
+
+    func testMatchReturnsThroughGroupToSchedule() {
+        let app = launchJourney(bracket: true)
+        defer { app.terminate() }
+        openDemoTournament(app)
+        let schedule = app.buttons["open-schedule"]
+        XCTAssertTrue(schedule.waitForExistence(timeout: 5))
+        if !schedule.isHittable { app.swipeUp() }
+        schedule.tap()
+        let first = app.buttons["match-1"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        first.tap()
+        XCTAssertTrue(app.buttons["standing-1"].waitForExistence(timeout: 5))
+        app.buttons["group-grid"].tap()
+        app.buttons["group-2"].tap()
+        let advance = app.buttons["advance-5"]
+        XCTAssertTrue(advance.waitForExistence(timeout: 5))
+        if !advance.isHittable { app.swipeUp() }
+        advance.tap()
+        XCTAssertTrue(app.staticTexts["focused-11"].waitForExistence(timeout: 5))
+        back(in: app, from: "Playoffs")
+        XCTAssertTrue(app.buttons["standing-5"].waitForExistence(timeout: 5))
+        back(in: app, from: "Groups")
+        XCTAssertTrue(app.navigationBars["Matches"].waitForExistence(timeout: 5))
+        XCTAssertTrue(first.isHittable)
+        app.buttons["Done"].tap()
+        XCTAssertTrue(schedule.waitForExistence(timeout: 5))
+    }
+
+    func testCancelSignInReturnsToProposalsAndOverview() {
+        let app = launchJourney()
+        defer { app.terminate() }
+        openDemoTournament(app)
+        app.buttons["open-proposals"].tap()
+        app.buttons["Sign in"].tap()
+        let email = app.textFields["account-email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(email.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Sign in"].exists)
+        back(in: app, from: "Score proposals")
+        XCTAssertTrue(app.buttons["open-proposals"].waitForExistence(timeout: 5))
+    }
+
     func testEnglishLightAndDarkAppearance() {
         let app = XCUIApplication()
         defer { app.terminate() }

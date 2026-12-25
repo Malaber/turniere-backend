@@ -136,7 +136,18 @@ struct RootView: View {
                         }
                     }
                     if store.library.entries.isEmpty {
-                        ContentUnavailableView(L10n.text("saved.empty.title"), systemImage: "star", description: Text(L10n.text("saved.empty.body")))
+                        ContentUnavailableView {
+                            Label(L10n.text("saved.empty.title"), systemImage: "star")
+                        } description: {
+                            Text(L10n.text("saved.empty.body"))
+                        } actions: {
+                            Button(L10n.text("home.search"), systemImage: "magnifyingglass") {
+                                path.removeAll()
+                                tab = 0
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("find-tournament")
+                        }
                     }
                     ForEach(store.library.entries) { entry in
                         NavigationLink { TournamentView(code: entry.id) } label: {
@@ -151,6 +162,7 @@ struct RootView: View {
                         }.swipeActions { Button(L10n.text("action.remove"), role: .destructive) { store.remove(entry.id) } }
                     }
                 }.navigationTitle(L10n.text("tab.saved"))
+                    .toolbar { Button(L10n.text("settings.title"), systemImage: "gearshape") { settings = true } }
             }.tabItem { Label(L10n.text("tab.saved"), systemImage: "star") }.tag(1)
         }
         .sheet(isPresented: $settings) { SettingsView(allowTesting: allowTesting) }

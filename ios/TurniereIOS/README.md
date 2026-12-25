@@ -4,6 +4,8 @@ Native tournament companion with optional player score proposals in the Rails re
 open a tournament code or `https://turnie.re/t/<id>` link, view results and group standings,
 and select one favorite team per tournament. English/German UI, dark mode, iOS 17+, Swift 6, no third-party SDKs.
 
+See the [user stories and navigation checks](USER_STORIES.md) for iPhone and iPad.
+
 ## Build and verification
 
 Install Xcode and XcodeGen. From the backend repository root, using the existing Invoke environment:
