@@ -3,11 +3,11 @@ import XCTest
 @MainActor
 final class TurniereUITests: XCTestCase {
     private func openDemoTournament(_ app: XCUIApplication) {
-        // Discovery loads asynchronously after launch. Resolve the row before
-        // asking XCTest to synthesize a tap, including after sheet dismissal.
-        let tournament = app.staticTexts["Sommercup"].firstMatch
-        XCTAssertTrue(tournament.waitForExistence(timeout: 15))
-        tournament.tap()
+        // A label can exist during a list transition before its row accepts taps.
+        let row = app.cells.containing(.staticText, identifier: "Sommercup").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        row.tap()
         XCTAssertTrue(app.buttons["choose-team"].waitForExistence(timeout: 10))
     }
 
@@ -148,6 +148,7 @@ final class TurniereUITests: XCTestCase {
 
     func testPlayerProposalsKeepOfficialScoreSeparate() {
         let app = XCUIApplication()
+        defer { app.terminate() }
         app.launchArguments = ["--demo", "--reset-demo", "-server", "production", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         openDemoTournament(app)
@@ -177,6 +178,7 @@ final class TurniereUITests: XCTestCase {
 
     func testFavoriteHasCourtAndOwnStandings() {
         let app = XCUIApplication()
+        defer { app.terminate() }
         app.launchArguments = ["--demo", "--reset-demo", "-server", "production", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         openDemoTournament(app)
@@ -191,6 +193,7 @@ final class TurniereUITests: XCTestCase {
 
     func testSavedSignInNudgeDismissalPersists() {
         let app = XCUIApplication()
+        defer { app.terminate() }
         app.launchArguments = ["--demo", "--reset-demo", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-server", "beta"]
         app.launch()
         app.buttons["My tournaments"].firstMatch.tap()

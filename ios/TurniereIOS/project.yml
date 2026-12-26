@@ -64,4 +64,8 @@ schemes:
       targets:
         Turniere: all
     test:
+      # Capture named PNGs in XCTest. Continuous simulator video competes
+      # with the accessibility service on the CI runners.
+      captureScreenshotsAutomatically: false
+      preferredScreenCaptureFormat: screenshots
       targets: [TurniereUITests]
