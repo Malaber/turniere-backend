@@ -5,6 +5,39 @@ This repository should be operated through `invoke` tasks by default.
 For routine development, verification, Docker, and E2E work, agents should use
 `inv ...` rather than ad-hoc shell commands unless there is a strong reason not to.
 
+## Mobile test builds
+
+When shipped Android or iOS code, resources, dependencies or build settings change,
+the owner authorizes a fresh tester build for each affected platform by default.
+Do this once per finished change set, including work on an open PR. For docs,
+tests or CI alone, upload only on request. Respect any explicit hold.
+
+1. Use one marketing version and one build sequence across both stores.
+   Check both tracks, including processing uploads, and reconcile
+   `mobile-version.xcconfig` with the latest numbers on both branches first.
+   Run `python3 ci/mobile_version.py --bump android ios` once for a joint build,
+   or pass only the changed platform. The next number is one above the larger
+   build. Skip unchanged apps entirely, including uploads to fill gaps.
+   Keep the shared marketing version until the next version change. Bump it
+   once in this file for both apps. Never reuse an uploaded build number.
+2. Run local validation, push the change and verify the required GitHub checks
+   on that exact head before signing. Keep credentials and signed artifacts out
+   of git. If signing or access fails, preserve the build and report the blocker.
+3. For Android, verify and sign
+   the tested CI bundle with the existing upload key as in `android/PLAY.md`.
+   Roll out only to the existing Google Play **Internal testing** track for
+   `re.turnie`. Keep tester lists unchanged.
+4. For iOS, use the repository's
+   `inv upload-ios-testflight` task for the single production-default
+   `re.turnie` build. Keep tester groups and eligibility unchanged.
+5. Report the exact commit, version, build and verified store status. Distinguish
+   upload acceptance, processing and tester availability. Check store status
+   before retrying an interrupted upload to avoid duplicates.
+
+This standing authorization covers tester builds only. Do not merge, delete,
+change tester access, promote to another track, submit for review or publish
+publicly without separate explicit permission.
+
 ## Default Workflow
 
 Use `tasks.py` and run commands through `inv ...` instead of ad-hoc shell commands for routine work.

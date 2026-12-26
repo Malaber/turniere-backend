@@ -14,3 +14,6 @@ README.md
 
 # Native app sources and Xcode/Swift build products are not Rails inputs.
 /ios/
+
+/android/
+/.beta-local/
