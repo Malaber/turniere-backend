@@ -1,8 +1,10 @@
 # turnie.re for iPhone and iPad
 
-Native, read-only tournament companion in the Rails repository. Browse public tournaments,
+Native tournament companion with optional player score proposals in the Rails repository. Browse public tournaments,
 open a tournament code or `https://turnie.re/t/<id>` link, view results and group standings,
-and select one favorite team per tournament. German UI, iOS 17+, Swift 6, no third-party SDKs.
+and select one favorite team per tournament. English/German UI, dark mode, iOS 17+, Swift 6, no third-party SDKs.
+
+See the [user stories and navigation checks](USER_STORIES.md) for iPhone and iPad.
 
 ## Build and verification
 
@@ -27,7 +29,7 @@ The app does not expose fixture switches in Release builds.
 
 ## Behavior and API contract
 
-- Default API: `https://api.turnie.re`. `APIClient` contains only GET operations.
+- Default API: `https://api.turnie.re`. Viewer `APIClient` remains GET-only. `PlayerAPI` adds explicit sign-in/out and score proposal requests.
 - The Rails detail route resolves **IDs**, not tournament codes. Public codes are resolved through
   `GET /tournaments`, then loaded through `GET /tournaments/:id`. Both ID and code are verified.
   This is essential: Rails can interpret a hexadecimal code's numeric prefix as another record's ID.
@@ -44,7 +46,7 @@ The app does not expose fixture switches in Release builds.
   A corrupt cache is preserved and reported; failed writes are reported as session-only changes.
 - System/light/dark appearance, standard SwiftUI navigation, Dynamic Type, semantic colors,
   and labeled controls follow the existing app conventions. iOS 26+ uses native Liquid Glass chrome.
-- Authentication and result submission are deliberately deferred until player APIs are ready.
+- Optional sign-in allows eligible players to propose live scores, including deciding matches.
 
 The default privacy manifest declares local UserDefaults use for appearance and no tracking SDKs.
 Before distribution, complete App Store privacy answers for the actual deployed service's practices.
@@ -64,16 +66,21 @@ No account or write-path code from those apps is needed by this viewer.
 - Apple ID: **6825204672**
 - Team: **VWKG94374J**
 - Primary language: German
-- Source version: **0.1 (1)**
+- Source version and build in [mobile-version.xcconfig](../../mobile-version.xcconfig)
 - [App Store Connect](https://appstoreconnect.apple.com/apps/6825204672/distribution/info)
 
-The bundle and app record were created on 2026-10-21. TestFlight delivery uses the signed-in Xcode account:
+Before pushing iOS changes, check both stores and reconcile the version file across branches.
+Run `python3 ci/mobile_version.py --bump ios` for iOS alone or `--bump android ios`
+once for a joint build. The number advances from the larger of the two.
+Android-only changes skip TestFlight, even when they advance the shared sequence.
+
+After the exact commit passes CI, upload its new iOS build using the signed-in Xcode account.
 
 ```sh
-.venv/bin/inv upload-ios-testflight --version=0.1 --build-number=1
+.venv/bin/inv upload-ios-testflight --build-number="$(python3 ci/mobile_version.py --get IOS_BUILD)"
 ```
 
-Use a new build number for every subsequent upload. Archive paths are printed by the task.
+The task verifies the archived version and prints the archive path.
 Apple's initial store version is 1.0; set it to the intended marketing version before submitting.
 Signed physical-device validation, release metadata, privacy disclosures, and store screenshots
 remain distribution work; simulator verification does not establish physical-device signing.
@@ -111,3 +118,31 @@ Appearance uses semantic SwiftUI colors and a separate dark accent color.
 Settings offers System, Light and Dark; the choice persists on the device.
 The UI suite covers German flows and English light/dark rendering and records
 screenshots for both appearances.
+
+
+## Version 0.2: player proposals and favorite-team shortcuts
+
+- Overview shows the favorite’s current or next court and links to its group.
+  Groups supports team search and deciding matches. Playoffs shows the selected
+  match, its feeders, and where the winner and loser go next.
+- Score proposals appear only when the tournament advertises
+  `player_score_proposals_enabled`. Existing confirmed account and trusted team
+  membership are required; a favorite is not authorization.
+- A single blue-icon build defaults to production. In TestFlight or Debug, tap
+  the version three times in Settings and confirm the prefilled beta URL.
+  Accounts and favorites stay separate. See [the beta runbook](../../docs/beta-local.md)
+  for custom servers and returning to production.
+- Session tokens are stored with `WhenUnlockedThisDeviceOnly` accessibility.
+  Passwords are used only for sign-in and cleared from the form afterwards.
+- Both teams must agree. Pending/locked scores remain separate from official
+  scores; no finish/progression requests are sent. Deciders follow the same flow.
+- Failed writes are never automatically retried; a read refresh checks whether
+  the server already accepted the request. HTTP 401 clears the local session.
+- Native UI tests use DEBUG fixtures. Package tests exercise HTTP methods,
+  payloads, token rotation, validation and error responses with URLProtocol.
+  These tests do not replace a real two-instance beta round trip.
+
+Before App Store release, deploy the updated app privacy page and update App Store
+Connect privacy labels for optional account email, user ID and score submissions,
+linked to the account for app functionality, without tracking. The bundled manifest
+reflects these categories. TestFlight upload is not App Store submission.

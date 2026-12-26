@@ -37,17 +37,23 @@ struct TournamentGroups: View {
                         }.disabled(index + 1 == groups.count).accessibilityLabel(L10n.text("nav.next"))
                     }.padding(.horizontal)
                 }
-                contents(group)
-                    .id(group.id)
-                    .simultaneousGesture(DragGesture(minimumDistance: 28).onEnded { value in
-                        let x = value.translation.width
-                        guard abs(x) > max(45, abs(value.translation.height) * 1.5) else { return }
-                        move(index + ((x < 0) == (direction == .leftToRight) ? 1 : -1))
-                    })
+                GeometryReader { bounds in
+                    contents(group)
+                        .id(group.id)
+                        .transition(reduceMotion ? .identity : .opacity)
+                        .simultaneousGesture(DragGesture(minimumDistance: 28).onEnded { value in
+                            // Leave the leading edge to NavigationStack's Back gesture.
+                            let start = value.startLocation.x
+                            let inset = direction == .leftToRight ? start : bounds.size.width - start
+                            let x = value.translation.width
+                            guard inset > 32, abs(x) > max(45, abs(value.translation.height) * 1.5) else { return }
+                            move(index + ((x < 0) == (direction == .leftToRight) ? 1 : -1))
+                        })
+                }
             }
             .sheet(isPresented: $choosing) {
                 GroupChooser(groups: groups, current: group.id, mine: mine?.id) { id in
-                    selection = id
+                    if let index = groups.firstIndex(where: { $0.id == id }) { move(index) }
                     choosing = false
                 }
                 .presentationDetents([.medium, .large])
@@ -100,7 +106,7 @@ struct TournamentGroups: View {
                         if let game = bracket.path(for: standing.team.id).first {
                             Button { open(game.id) } label: {
                                 LabeledContent(standing.team.name, value: game.title)
-                            }
+                            }.accessibilityIdentifier("advance-\(standing.team.id)")
                         }
                     }
                 }

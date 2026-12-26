@@ -4,10 +4,9 @@ set -euo pipefail
 package_dir=$(cd "$(dirname "$0")/.." && pwd)
 marketing_version=${1:-}
 build_number=${2:-}
-
-if [[ ! "$marketing_version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+if [[ $# != 2 ]] || [[ ! "$marketing_version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
   echo "Usage: $0 <marketing-version> <build-number>" >&2
-  echo "Use the repository task: inv upload-ios-testflight --build-number=2" >&2
+  echo "Use the repository task: inv upload-ios-testflight --build-number=<IOS_BUILD>" >&2
   exit 2
 fi
 if [[ ! "$build_number" =~ ^[1-9][0-9]*$ ]]; then
@@ -43,12 +42,15 @@ env PATH=/usr/bin:/bin:/usr/sbin:/sbin /usr/bin/xcodebuild \
   -archivePath "$archive_path" \
   DEVELOPMENT_TEAM=VWKG94374J \
   PRODUCT_BUNDLE_IDENTIFIER=re.turnie \
-  MARKETING_VERSION="$marketing_version" \
-  CURRENT_PROJECT_VERSION="$build_number" \
   CODE_SIGN_STYLE=Automatic \
   -allowProvisioningUpdates \
   ${auth_args[@]+"${auth_args[@]}"} \
   archive
+
+# Fail closed on a mismatched archive or incorrect environment/icon.
+python3 "$package_dir/Scripts/validate_testflight_export.py" \
+  "$archive_path/Products/Applications/Turniere.app/Info.plist" \
+  "$package_dir/ExportOptions.TestFlight.plist" "$marketing_version" "$build_number"
 
 env PATH=/usr/bin:/bin:/usr/sbin:/sbin /usr/bin/xcodebuild \
   -exportArchive \

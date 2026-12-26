@@ -14,15 +14,20 @@ targets:
     type: application
     platform: iOS
     deploymentTarget: '17.0'
-    sources: [App, Assets.xcassets]
+    sources:
+      - path: App
+        excludes: [Info.plist]
+      - path: Assets.xcassets
     dependencies:
       - package: TurniereCore
+    configFiles:
+      Debug: ../../mobile-version.xcconfig
+      Release: ../../mobile-version.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: re.turnie
         PRODUCT_NAME: Turniere
-        MARKETING_VERSION: "0.1"
-        CURRENT_PROJECT_VERSION: 2
+        CURRENT_PROJECT_VERSION: $(IOS_BUILD)
         TARGETED_DEVICE_FAMILY: '1,2'
         SUPPORTS_MACCATALYST: NO
         GENERATE_INFOPLIST_FILE: YES
@@ -38,6 +43,7 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        TurniereEnvironment: production
         CFBundleLocalizations: [en, de]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]

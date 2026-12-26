@@ -1,3 +1,21 @@
+# TestFlight 0.3 (7)
+
+Test the new shortcuts for matches and teams, then use Back to return through
+the standings to the filtered team list. Done returns to the tournament.
+
+Optional player sign-in and score proposals, plus direct favorite-team standings
+and table/court access. Browse searchable groups and the interactive playoff bracket.
+This single build defaults to production. In TestFlight, triple-tap the version
+in Settings and confirm the prefilled beta URL to use separate test data. Backend capability and team membership are
+required before proposal entry appears. Do not submit for App Store release until
+privacy labels and the updated public privacy page reflect account email, user IDs
+and score submissions (app functionality, account-linked, no tracking).
+
+Privacy manifest categories follow Apple’s documentation:
+https://developer.apple.com/documentation/technotes/tn3184-adding-data-collection-details-to-your-privacy-manifest
+
+The historical 0.1 release notes below describe the previous viewer-only build.
+
 # App Store release 0.1
 
 - App: turnie.re; bundle ID and SKU: `re.turnie`
@@ -42,17 +60,14 @@ Run the complete CI workflow locally on macOS:
 ```sh
 python3 -m venv .venv-screenshots
 .venv-screenshots/bin/pip install -r ios/TurniereIOS/Scripts/screenshot-requirements.txt
-PATH="$PWD/.venv-screenshots/bin:$PATH" .venv-screenshots/bin/inv capture-ios-screenshots
+PATH="$PWD/.venv-screenshots/bin:$PATH" .venv-screenshots/bin/inv capture-ios-screenshots --install-runtime
 ```
 
-Requires Xcode 27.0 (27A266a), XcodeGen, and iOS 26.2 simulator runtime
-23C52. Install the runtime with
-`xcodebuild -downloadPlatform iOS -buildVersion 23C52 -architectureVariant arm64`.
-GitHub Actions runs `.github/workflows/ios.yml` in the CI mirror
-`Malaber/turniere-backend`, using Tracy's `xcode-27` runner and matching toolchain.
-GitLab remains the source/review location for now; push the same feature commit
-to both remotes. The unavailable GitLab macOS job has been removed. GitHub keeps
-capture ZIPs and logs for 30 days, and never uploads/submits the app itself.
+Requires Apple Silicon, Xcode 27.1 (27A9275), XcodeGen, and the iOS 27.2
+simulator runtime (24B8117). The `--install-runtime` flag downloads the runtime
+only when the matching build is missing. Both local capture and GitHub Actions
+use the verified simulator bundle path and the same prebuilt UI test bundle.
+GitHub Actions runs `.github/workflows/ios.yml` on the `xcode-27` runner.
 
 The task builds the real app and runs its UI tests on fresh isolated iPhone 17
 Pro and iPad Pro 13-inch (M5) simulators. Captures use bundled synthetic demo
@@ -60,8 +75,8 @@ fixtures, with no live API access or account. German captures explicitly use
 light appearance; English captures cover light and dark. Status bar uses a fixed timestamp (rendered in the simulator time zone) and
 full battery. Only simulators created by the task are deleted.
 
-Output: `e2e-artifacts/app-store/turniere-app-store-0.1.zip`, plus unpacked PNGs
-in `e2e-artifacts/app-store/0.1/`. Each device directory contains `de-DE` and
+The task writes `e2e-artifacts/app-store/turniere-app-store-0.3.zip` and unpacks PNGs
+in `e2e-artifacts/app-store/0.3/`. Each device directory contains `de-DE` and
 `en-US` images. Native dimensions are 1206×2622 (iPhone) and 2064×2752 (iPad).
 No resizing, invented screens, or manual graphics edits are required. The ZIP
 includes commit/toolchain metadata, image dimensions, and SHA-256 checksums.
