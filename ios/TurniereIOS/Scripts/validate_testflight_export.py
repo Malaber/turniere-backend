@@ -4,7 +4,9 @@ import sys
 from pathlib import Path
 
 
-def validate(info, options):
+def validate(info, options, version, build):
+    if (info.get('CFBundleShortVersionString'), info.get('CFBundleVersion')) != (version, build):
+        raise ValueError('Archive version or build number does not match the requested upload')
     if info.get('CFBundleIdentifier') != 're.turnie' or info.get('TurniereEnvironment') != 'production':
         raise ValueError('Expected the production-default turnie.re app')
     actual_icon = info.get('CFBundleIcons', {}).get('CFBundlePrimaryIcon', {}).get('CFBundleIconName')
@@ -15,6 +17,6 @@ def validate(info, options):
 
 
 if __name__ == '__main__':
-    info_path, options_path = sys.argv[1:]
+    info_path, options_path, version, build = sys.argv[1:]
     validate(plistlib.loads(Path(info_path).read_bytes()),
-             plistlib.loads(Path(options_path).read_bytes()))
+             plistlib.loads(Path(options_path).read_bytes()), version, build)

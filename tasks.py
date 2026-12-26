@@ -2482,20 +2482,29 @@ def check_ios_ui(c, destination="platform=iOS Simulator,name=iPhone 17 Pro,OS=27
           f"-derivedDataPath {shlex.quote(str(IOS_ROOT / 'DerivedData'))} CODE_SIGNING_ALLOWED=NO test")
 
 
+def _ios_version(version):
+    from ci.mobile_version import read_config
+
+    config = read_config()
+    if version and version != config["MARKETING_VERSION"]:
+        raise ValueError("Version differs from mobile-version.xcconfig")
+    return config["MARKETING_VERSION"], config["IOS_BUILD"]
+
+
 @task
-def upload_ios_testflight(c, version="0.3", build_number=""):
-    """Archive, sign, and upload the native app using the signed-in Xcode account."""
-    if not re.fullmatch(r"[0-9]+\.[0-9]+(?:\.[0-9]+)?", version):
-        raise ValueError("version must be major.minor or major.minor.patch")
-    if not re.fullmatch(r"[1-9][0-9]*", str(build_number)):
-        raise ValueError("build_number must be a positive integer")
+def upload_ios_testflight(c, version="", build_number=""):
+    """Upload the configured build. Pass its exact number to confirm the selection."""
+    version, configured_build = _ios_version(version)
+    if str(build_number) != configured_build:
+        raise ValueError("Pass the current IOS_BUILD from mobile-version.xcconfig as --build-number")
     c.run(f"bash {shlex.quote(str(IOS_ROOT / 'Scripts' / 'upload_testflight.sh'))} "
           f"{shlex.quote(version)} {shlex.quote(str(build_number))}")
 
 
 @task(generate_ios_project)
-def capture_ios_screenshots(c, version="0.3", install_runtime=False):
+def capture_ios_screenshots(c, version="", install_runtime=False):
     """Capture and package localized App Store screenshots on isolated simulators."""
+    version, _ = _ios_version(version)
     c.run(f"python3 -m unittest discover -s {shlex.quote(str(IOS_ROOT / 'Scripts'))} "
           "-p test_screenshot_packaging.py")
     c.run(f"python3 {shlex.quote(str(IOS_ROOT / 'Scripts' / 'capture_screenshots.py'))} "

@@ -12,17 +12,22 @@ the owner authorizes a fresh tester build for each affected platform by default.
 Do this once per finished change set, including work on an open PR. For docs,
 tests or CI alone, upload only on request. Respect any explicit hold.
 
-1. Check the last uploaded versions and the source. Increase the marketing version
-   and use a new, higher build number for each platform. Keep both in source.
-   Never reuse a number already uploaded, including a build still processing.
+1. Use one marketing version and one build sequence across both stores.
+   Check both tracks, including processing uploads, and reconcile
+   `mobile-version.xcconfig` with the latest numbers on both branches first.
+   Run `python3 ci/mobile_version.py --bump android ios` once for a joint build,
+   or pass only the changed platform. The next number is one above the larger
+   build. Skip unchanged apps entirely, including uploads to fill gaps.
+   Keep the shared marketing version until the next version change. Bump it
+   once in this file for both apps. Never reuse an uploaded build number.
 2. Run local validation, push the change and verify the required GitHub checks
    on that exact head before signing. Keep credentials and signed artifacts out
    of git. If signing or access fails, preserve the build and report the blocker.
-3. For Android, set the version in `android/gradle.properties`. Verify and sign
+3. For Android, verify and sign
    the tested CI bundle with the existing upload key as in `android/PLAY.md`.
    Roll out only to the existing Google Play **Internal testing** track for
    `re.turnie`. Keep tester lists unchanged.
-4. For iOS, update `ios/TurniereIOS/project.yml` and use the repository's
+4. For iOS, use the repository's
    `inv upload-ios-testflight` task for the single production-default
    `re.turnie` build. Keep tester groups and eligibility unchanged.
 5. Report the exact commit, version, build and verified store status. Distinguish
@@ -237,8 +242,8 @@ This does not authorize merging, deploying, or claiming pending tests passed.
 ## iOS TestFlight releases
 
 Upload one production-default build to the existing `re.turnie` app with
-`inv upload-ios-testflight --version=... --build-number=N`. Use a new number
-for each upload. Keep internal and external tester eligibility and leave group
+`inv upload-ios-testflight --version=... --build-number=N`. Use the shared number
+for that change set. Keep internal and external tester eligibility and leave group
 assignment to the owner. Apple upload acceptance and processing are separate.
 The same binary offers a test backend editor in TestFlight only. See
 `docs/beta-local.md` for the gesture and environment isolation.

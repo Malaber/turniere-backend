@@ -20,12 +20,14 @@ targets:
       - path: Assets.xcassets
     dependencies:
       - package: TurniereCore
+    configFiles:
+      Debug: ../../mobile-version.xcconfig
+      Release: ../../mobile-version.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: re.turnie
         PRODUCT_NAME: Turniere
-        MARKETING_VERSION: "0.3"
-        CURRENT_PROJECT_VERSION: 7
+        CURRENT_PROJECT_VERSION: $(IOS_BUILD)
         TARGETED_DEVICE_FAMILY: '1,2'
         SUPPORTS_MACCATALYST: NO
         GENERATE_INFOPLIST_FILE: YES
