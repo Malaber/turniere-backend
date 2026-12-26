@@ -17,4 +17,4 @@ No account is needed to watch. At supported tournaments, signed-in players can p
 
 ## Release notes
 
-Move between matches, standings and playoffs with smoother transitions. Android Back takes you to the previous screen and keeps your team search. Browse teams without changing your favorite.
+A smaller download with the same tournament features. This update removes unused native graphics code.

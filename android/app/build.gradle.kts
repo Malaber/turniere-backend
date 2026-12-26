@@ -1,7 +1,13 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application") version "8.13.2"
     id("org.jetbrains.kotlin.android") version "2.2.21"
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"
+}
+
+val mobileVersion = Properties().apply {
+    rootProject.file("../mobile-version.xcconfig").inputStream().use { load(it) }
 }
 
 android {
@@ -12,8 +18,8 @@ android {
         applicationId = "re.turnie"
         minSdk = 26
         targetSdk = 36
-        versionCode = providers.gradleProperty("versionCode").get().toInt()
-        versionName = providers.gradleProperty("versionName").get()
+        versionCode = mobileVersion.getProperty("ANDROID_BUILD").toInt()
+        versionName = mobileVersion.getProperty("MARKETING_VERSION")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
@@ -21,7 +27,10 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // The graphics-path AAR unconditionally keeps two otherwise unused JNI classes.
+            // R8 must prove they are unreachable before we omit its stripped binaries.
+            optimization.keepRules { ignoreFrom("androidx.graphics:graphics-path:1.0.1") }
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "release.pro")
         }
     }
     compileOptions {
@@ -31,6 +40,10 @@ android {
     buildFeatures { compose = true; buildConfig = true }
     testOptions { animationsDisabled = true }
     sourceSets["androidTest"].assets.srcDir("../core/src/test/resources")
+}
+
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    variant.packaging.jniLibs.excludes.add("**/libandroidx.graphics.path.so")
 }
 
 dependencies {

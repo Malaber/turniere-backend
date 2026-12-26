@@ -50,11 +50,19 @@ the password separately. Keep both out of git, CI, tickets and chat.
 
 ## 3. Sign a reviewed bundle
 
-Before pushing, bump `versionName` and `versionCode` in `gradle.properties`
-above the last uploaded version. PR and main runs use these values. The
-[Android workflow](https://github.com/Malaber/turniere-backend/actions/workflows/android.yml)
-also accepts an optional code override on a manual run. Use the successful run
-for the exact reviewed commit and verify its version and code before uploading.
+From the repository root, run `python3 ci/mobile_version.py --bump android`
+for an Android-only change. For a joint change use `--bump android ios` once.
+The next build follows the highest number in either store, including processing
+uploads. Check both stores and branches before allocating it. The shared marketing
+version and both build numbers live in `mobile-version.xcconfig`. Only upload
+changed apps. Use the successful [Android workflow](https://github.com/Malaber/turniere-backend/actions/workflows/android.yml)
+for the exact reviewed commit.
+
+The release optimizer must remove the unused AndroidX graphics-path JNI bridge
+before the app can omit its stripped library. CI and signing also inspect the
+bundle. If a feature starts using this library, restore its keep rules and native
+packaging and obtain matching symbols before shipping it.
+
 Confirm the
 [required target API](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en)
 before each upload. This project targets API 36.
@@ -76,8 +84,8 @@ upload certificate is normal. Keep the matching mapping file and bundle for cras
 Use `keytool -list -v -keystore "$TURNIERE_UPLOAD_STORE" -alias turniere` to compare
 the upload certificate fingerprint with the one in Play Console.
 
-Alternatively, with the [local SDK](README.md) set up, `bash scripts/release.sh 2`
-runs core tests, release lint, builds and signs locally. Use an unused code for later builds.
+Alternatively, with the [local SDK](README.md) set up, `bash scripts/release.sh --build`
+runs core tests, release lint, builds and signs locally. Use the shared version file for later builds.
 Move an existing signed file to your private release archive before signing another.
 
 ## 4. Internal testing and listing

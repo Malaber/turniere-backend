@@ -1,7 +1,7 @@
 # turnie.re for Android
 
 Kotlin, Jetpack Compose and Material 3. Android 8.0+ (API 26), compile and target API 36.
-Version 0.3 (2). The release application ID is `re.turnie`. For a first upload from a Mac,
+Version 0.3 (8). The release application ID is `re.turnie`. For a first upload from a Mac,
 follow the [Google Play checklist](PLAY.md). Signing a CI bundle needs only JDK 17.
 
 See the [user stories and navigation checks](USER_STORIES.md) for phone and tablet.

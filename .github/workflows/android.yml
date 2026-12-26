@@ -1,16 +1,11 @@
 name: Android
 on:
   pull_request:
-    paths: ['android/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'mobile-version.xcconfig', 'ci/mobile_version.py', '.github/workflows/android.yml']
   push:
     branches: [main]
-    paths: ['android/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'mobile-version.xcconfig', 'ci/mobile_version.py', '.github/workflows/android.yml']
   workflow_dispatch:
-    inputs:
-      version_code:
-        description: Optional unused Play version code override
-        type: string
-        required: false
 
 permissions:
   contents: read
@@ -43,14 +38,12 @@ jobs:
           dirname "$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)" >> "$GITHUB_PATH"
           python -m pip install Pillow==12.1.1
       - name: Test core and build both variants
-        env:
-          PLAY_CODE: ${{ inputs.version_code }}
         run: |
-          PLAY_CODE=${PLAY_CODE:-$(sed -n 's/^versionCode=//p' gradle.properties)}
-          PLAY_NAME=$(sed -n 's/^versionName=//p' gradle.properties)
-          [[ "$PLAY_CODE" =~ ^[1-9][0-9]{0,9}$ ]] && (( 10#$PLAY_CODE <= 2100000000 )) || exit 2
+          PLAY_CODE=$(python3 ../ci/mobile_version.py --get ANDROID_BUILD)
+          PLAY_NAME=$(python3 ../ci/mobile_version.py --get MARKETING_VERSION)
           python -m unittest discover -s scripts
-          ./gradlew --no-daemon :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:bundleRelease :app:lintDebug :app:lintRelease "-PversionCode=$PLAY_CODE"
+          ./gradlew --no-daemon :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:bundleRelease :app:lintDebug :app:lintRelease
+          python3 scripts/check_bundle.py app/build/outputs/bundle/release/app-release.aab
           cd app/build/outputs/bundle/release
           sha256sum app-release.aab | tee SHA256SUMS
           echo "Unsigned AAB $PLAY_NAME ($PLAY_CODE) • $(cat SHA256SUMS)" >> "$GITHUB_STEP_SUMMARY"

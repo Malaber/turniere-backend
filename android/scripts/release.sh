@@ -3,17 +3,19 @@
 set -euo pipefail
 : "${TURNIERE_UPLOAD_STORE:?Set an absolute path to the upload keystore outside this checkout}"
 [[ "$TURNIERE_UPLOAD_STORE" == /* && -f "$TURNIERE_UPLOAD_STORE" ]] || { echo "Missing keystore"; exit 2; }
+script_dir=$(cd "$(dirname "$0")" && pwd)
 input=${1:-}
 if [[ "$input" == *.aab && -f "$input" ]]; then
     bundle="$(cd "$(dirname "$input")" && pwd)/$(basename "$input")"
-elif [[ "$input" =~ ^[1-9][0-9]{0,9}$ ]] && (( 10#$input <= 2100000000 )); then
+elif [[ "$input" == --build ]]; then
     cd "$(dirname "$0")/.."
-    ./gradlew --no-daemon :core:test :app:lintRelease :app:bundleRelease "-PversionCode=$input"
+    ./gradlew --no-daemon :core:test :app:lintRelease :app:bundleRelease
     bundle="$PWD/app/build/outputs/bundle/release/app-release.aab"
 else
-    echo "Pass an unsigned .aab path or a positive version code for a local build."
+    echo "Pass an unsigned .aab path or --build for a local build."
     exit 2
 fi
+python3 "$script_dir/check_bundle.py" "$bundle"
 export LC_ALL=C
 entries=$(jar tf "$bundle")
 grep -Fxq 'base/manifest/AndroidManifest.xml' <<< "$entries" || { echo "Invalid bundle"; exit 2; }
