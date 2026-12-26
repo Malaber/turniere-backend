@@ -17,4 +17,4 @@ No account is needed to watch. At supported tournaments, signed-in players can p
 
 ## Release notes
 
-First Android release with schedules, favorite teams, groups, playoffs and player score proposals at supported tournaments.
+Move between matches, standings and playoffs with smoother transitions. Android Back takes you to the previous screen and keeps your team search. Browse teams without changing your favorite.

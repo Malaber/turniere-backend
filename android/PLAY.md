@@ -50,10 +50,12 @@ the password separately. Keep both out of git, CI, tickets and chat.
 
 ## 3. Sign a reviewed bundle
 
-After merge, open [Actions → Android](https://github.com/Malaber/turniere-backend/actions/workflows/android.yml)
-on `main`. Choose **Run workflow**, enter an unused increasing version code (first **1**),
-and use a successful run of the reviewed commit. Version name **0.2** lives in
-`app/build.gradle.kts`. Ordinary PR and main runs default to code 1. Confirm the
+Before pushing, bump `versionName` and `versionCode` in `gradle.properties`
+above the last uploaded version. PR and main runs use these values. The
+[Android workflow](https://github.com/Malaber/turniere-backend/actions/workflows/android.yml)
+also accepts an optional code override on a manual run. Use the successful run
+for the exact reviewed commit and verify its version and code before uploading.
+Confirm the
 [required target API](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en)
 before each upload. This project targets API 36.
 
@@ -74,8 +76,8 @@ upload certificate is normal. Keep the matching mapping file and bundle for cras
 Use `keytool -list -v -keystore "$TURNIERE_UPLOAD_STORE" -alias turniere` to compare
 the upload certificate fingerprint with the one in Play Console.
 
-Alternatively, with the [local SDK](README.md) set up, `bash scripts/release.sh 1`
-runs core tests, release lint, builds and signs locally. Replace 1 for later builds.
+Alternatively, with the [local SDK](README.md) set up, `bash scripts/release.sh 2`
+runs core tests, release lint, builds and signs locally. Use an unused code for later builds.
 Move an existing signed file to your private release archive before signing another.
 
 ## 4. Internal testing and listing

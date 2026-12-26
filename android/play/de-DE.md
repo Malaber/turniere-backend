@@ -17,4 +17,4 @@ Zum Zuschauen brauchst du kein Konto. Bei unterstützten Turnieren können angem
 
 ## Versionshinweise
 
-Erste Android-Version mit Spielplänen, Lieblingsteams, Gruppen, Playoffs und Spielstandvorschlägen bei unterstützten Turnieren.
+Wechsle mit flüssigeren Übergängen zwischen Spielen, Tabellen und Playoffs. Mit der Zurück-Taste kommst du zum vorherigen Bildschirm und deine Teamsuche bleibt erhalten. Du kannst andere Teams ansehen, ohne deinen Favoriten zu ändern.
