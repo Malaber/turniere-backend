@@ -2502,13 +2502,22 @@ def upload_ios_testflight(c, version="", build_number=""):
 
 
 @task(generate_ios_project)
-def capture_ios_screenshots(c, version="", install_runtime=False):
+def capture_ios_screenshots(c, version="", install_runtime=False, device=""):
     """Capture and package localized App Store screenshots on isolated simulators."""
     version, _ = _ios_version(version)
     c.run(f"python3 -m unittest discover -s {shlex.quote(str(IOS_ROOT / 'Scripts'))} "
           "-p test_screenshot_packaging.py")
     c.run(f"python3 {shlex.quote(str(IOS_ROOT / 'Scripts' / 'capture_screenshots.py'))} "
-          f"--version {shlex.quote(version)}" + (" --install-runtime" if install_runtime else ""))
+          f"--version {shlex.quote(version)}" + (" --install-runtime" if install_runtime else "")
+          + (f" --device {shlex.quote(device)}" if device else ""))
+
+
+@task
+def package_ios_screenshots(c):
+    """Validate both device captures and assemble one App Store ZIP without Xcode."""
+    version, _ = _ios_version("")
+    c.run(f"python3 {shlex.quote(str(IOS_ROOT / 'Scripts' / 'capture_screenshots.py'))} "
+          f"--version {shlex.quote(version)} --package-only")
 
 
 @task(name="ci-check")

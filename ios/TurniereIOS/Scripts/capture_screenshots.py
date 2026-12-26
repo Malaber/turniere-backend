@@ -5,6 +5,7 @@ import hashlib
 import json
 import plistlib
 import re
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -86,7 +87,7 @@ def xcodebuild(log_path, *arguments, test_run=None):
             ],
             stdout=log,
             stderr=subprocess.STDOUT,
-            timeout=1200,
+            timeout=1800 if test_run else 1200,
         )
     if result.returncode:
         print("\n".join(log_path.read_text().splitlines()[-80:]), file=sys.stderr, flush=True)
@@ -123,18 +124,72 @@ def package_device(export, destination, dimensions):
     return [found[scene] for scene in SCENES]
 
 
+def capture_metadata(version):
+    return {
+        "version": version,
+        "commit": run("git", "rev-parse", "HEAD"),
+        "working_tree_dirty": bool(run("git", "diff", "--name-only", "HEAD")),
+        "locales": ["de-DE", "en-US"],
+        "xcode": f"{XCODE} ({XCODE_BUILD})",
+        "runtime": f"iOS {RUNTIME} ({RUNTIME_BUILD})",
+        "content": "Synthetic local UI-test data; real app screens, no live account",
+    }
+
+
+def package_captures(captures, output, version):
+    """Only combine matching device captures from this checkout."""
+    manifest = capture_metadata(version)
+    images = []
+    devices = {}
+    for family, (_, dimensions) in DEVICES.items():
+        directory = captures / family
+        metadata = json.loads((directory / "manifest.json").read_text())
+        entries = metadata.pop("images")
+        if metadata != dict(manifest, device=family):
+            raise ValueError(f"{family}: capture metadata differs from this checkout")
+        expected = [f"{name}.png" for name in SCENES.values()]
+        if [entry["file"] for entry in entries] != expected:
+            raise ValueError(f"{family}: incomplete or unexpected screenshots")
+        for entry in entries:
+            path = directory / entry["file"]
+            if hashlib.sha256(path.read_bytes()).hexdigest() != entry["sha256"]:
+                raise ValueError(f"{path}: screenshot checksum mismatch")
+            with Image.open(path) as image:
+                if (image.format != "PNG" or image.mode != "RGB" or image.size != dimensions
+                        or (entry["width"], entry["height"]) != dimensions):
+                    raise ValueError(f"{path}: invalid screenshot")
+                image.verify()
+            images.append(path)
+        devices[family] = entries
+
+    archive = output / f"turniere-app-store-{version}.zip"
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+        bundle.writestr("manifest.json", json.dumps(dict(manifest, devices=devices), indent=2) + "\n")
+        for path in images:
+            bundle.write(path, path.relative_to(captures))
+    with zipfile.ZipFile(archive) as bundle:
+        bundle.extractall(output / version)
+    print(f"App Store screenshots: {archive}", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", required=True)
     parser.add_argument("--install-runtime", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--device", choices=DEVICES)
+    mode.add_argument("--package-only", action="store_true")
     args = parser.parse_args()
-    if run("xcodebuild", "-version") != f"Xcode {XCODE}\nBuild version {XCODE_BUILD}":
-        raise SystemExit(f"Screenshot captures require Xcode {XCODE} build {XCODE_BUILD}")
     if not re.fullmatch(r"[0-9]+\.[0-9]+(?:\.[0-9]+)?", args.version):
         raise SystemExit("Invalid version")
-    bundle = runtime_bundle(args.install_runtime)
     output = ROOT / "e2e-artifacts/app-store"
     output.mkdir(parents=True, exist_ok=True)
+    if args.package_only:
+        package_captures(output / "captures", output, args.version)
+        return
+    if run("xcodebuild", "-version") != f"Xcode {XCODE}\nBuild version {XCODE_BUILD}":
+        raise SystemExit(f"Screenshot captures require Xcode {XCODE} build {XCODE_BUILD}")
+    bundle = runtime_bundle(args.install_runtime)
     # Compile before booting CoreSimulator, as in the regular native CI job.
     # This avoids concurrent compiler and simulator startup on the smaller CI host.
     print("Building screenshot runner", flush=True)
@@ -148,20 +203,11 @@ def main():
     test_run = PRODUCTS / f"Turniere_iphonesimulator{sdk}-arm64.xctestrun"
     if not test_run.is_file():
         raise SystemExit(f"Missing test bundle: {test_run}")
-    manifest = {
-        "version": args.version,
-        "commit": run("git", "rev-parse", "HEAD"),
-        "working_tree_dirty": bool(run("git", "diff", "--name-only", "HEAD")),
-        "locales": ["de-DE", "en-US"],
-        "xcode": f"{XCODE} ({XCODE_BUILD})",
-        "runtime": f"iOS {RUNTIME} ({RUNTIME_BUILD})",
-        "content": "Synthetic local UI-test data; real app screens, no live account",
-        "devices": {},
-    }
     with tempfile.TemporaryDirectory(dir=output) as temporary:
         stage = Path(temporary)
         package = stage / "screenshots"
-        for family, (device, dimensions) in DEVICES.items():
+        for family in [args.device] if args.device else DEVICES:
+            device, dimensions = DEVICES[family]
             print(f"Capturing {family}: {device}", flush=True)
             identifier = run("xcrun", "simctl", "create", "Turniere marketing", device, bundle)
             result = stage / f"{family}.xcresult"
@@ -219,17 +265,14 @@ def main():
             export = stage / f"{family}-attachments"
             run("xcrun", "xcresulttool", "export", "attachments",
                 "--path", str(result), "--output-path", str(export))
-            manifest["devices"][family] = package_device(export, package / family, dimensions)
-        (package / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-        archive = output / f"turniere-app-store-{args.version}.zip"
-        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
-            for path in sorted(package.rglob("*")):
-                if path.is_file():
-                    bundle.write(path, path.relative_to(package))
-        # Keep convenient PNGs alongside the uploadable archive.
-        with zipfile.ZipFile(archive) as bundle:
-            bundle.extractall(output / args.version)
-        print(f"App Store screenshots: {archive}", flush=True)
+            directory = package / family
+            entries = package_device(export, directory, dimensions)
+            metadata = dict(capture_metadata(args.version), device=family, images=entries)
+            (directory / "manifest.json").write_text(json.dumps(metadata, indent=2) + "\n")
+        if args.device:
+            shutil.copytree(package / args.device, output / "captures" / args.device, dirs_exist_ok=True)
+        else:
+            package_captures(package, output, args.version)
 
 
 if __name__ == "__main__":

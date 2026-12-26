@@ -65,9 +65,20 @@ PATH="$PWD/.venv-screenshots/bin:$PATH" .venv-screenshots/bin/inv capture-ios-sc
 
 Requires Apple Silicon, Xcode 27.1 (27A9275), XcodeGen, and the iOS 27.2
 simulator runtime (24B8117). The `--install-runtime` flag downloads the runtime
-only when the matching build is missing. Both local capture and GitHub Actions
-use the verified simulator bundle path and the same prebuilt UI test bundle.
-GitHub Actions runs `.github/workflows/ios.yml` on the `xcode-27` runner.
+only when the matching build is missing. Local capture builds one UI test bundle
+and runs it on both devices. GitHub Actions runs the complete UI suite for
+each device on its own `xcode-27` runner to avoid simulator startup contention.
+The `screenshots` job requires both devices to pass. It checks the source
+commit, version, toolchain, scenes, dimensions and checksums before packaging.
+
+To reproduce the separate capture and packaging steps, run these in the
+same checkout with the screenshot environment active.
+
+```sh
+inv capture-ios-screenshots --device ipad-13
+inv capture-ios-screenshots --device iphone-6.3
+inv package-ios-screenshots
+```
 
 The task builds the real app and runs its UI tests on fresh isolated iPhone 17
 Pro and iPad Pro 13-inch (M5) simulators. Captures use bundled synthetic demo
