@@ -162,6 +162,6 @@ and failed checks ignore saved overrides. Debug builds support the same gesture
 locally. A hidden gesture grants no privileges on the server.
 
 Upload once with an unused build number, for example
-`inv upload-ios-testflight --version=0.2 --build-number=6`. The app uses the
+`inv upload-ios-testflight --version=0.3 --build-number=7`. The app uses the
 existing internal and external groups. The owner manages distribution after
 Apple processes the build.

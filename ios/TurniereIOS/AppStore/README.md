@@ -1,4 +1,7 @@
-# Next TestFlight release: 0.2 (6)
+# TestFlight 0.3 (7)
+
+Test the new shortcuts for matches and teams, then use Back to return through
+the standings to the filtered team list. Done returns to the tournament.
 
 Optional player sign-in and score proposals, plus direct favorite-team standings
 and table/court access. Browse searchable groups and the interactive playoff bracket.
@@ -72,8 +75,8 @@ fixtures, with no live API access or account. German captures explicitly use
 light appearance; English captures cover light and dark. Status bar uses a fixed timestamp (rendered in the simulator time zone) and
 full battery. Only simulators created by the task are deleted.
 
-The task writes `e2e-artifacts/app-store/turniere-app-store-0.2.zip` and unpacks PNGs
-in `e2e-artifacts/app-store/0.2/`. Each device directory contains `de-DE` and
+The task writes `e2e-artifacts/app-store/turniere-app-store-0.3.zip` and unpacks PNGs
+in `e2e-artifacts/app-store/0.3/`. Each device directory contains `de-DE` and
 `en-US` images. Native dimensions are 1206×2622 (iPhone) and 2064×2752 (iPad).
 No resizing, invented screens, or manual graphics edits are required. The ZIP
 includes commit/toolchain metadata, image dimensions, and SHA-256 checksums.

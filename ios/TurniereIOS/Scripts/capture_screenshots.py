@@ -125,7 +125,7 @@ def package_device(export, destination, dimensions):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", default="0.2")
+    parser.add_argument("--version", default="0.3")
     parser.add_argument("--install-runtime", action="store_true")
     args = parser.parse_args()
     if run("xcodebuild", "-version") != f"Xcode {XCODE}\nBuild version {XCODE_BUILD}":

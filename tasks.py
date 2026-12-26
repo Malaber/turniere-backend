@@ -2483,7 +2483,7 @@ def check_ios_ui(c, destination="platform=iOS Simulator,name=iPhone 17 Pro,OS=27
 
 
 @task
-def upload_ios_testflight(c, version="0.2", build_number=""):
+def upload_ios_testflight(c, version="0.3", build_number=""):
     """Archive, sign, and upload the native app using the signed-in Xcode account."""
     if not re.fullmatch(r"[0-9]+\.[0-9]+(?:\.[0-9]+)?", version):
         raise ValueError("version must be major.minor or major.minor.patch")
@@ -2494,7 +2494,7 @@ def upload_ios_testflight(c, version="0.2", build_number=""):
 
 
 @task(generate_ios_project)
-def capture_ios_screenshots(c, version="0.2", install_runtime=False):
+def capture_ios_screenshots(c, version="0.3", install_runtime=False):
     """Capture and package localized App Store screenshots on isolated simulators."""
     c.run(f"python3 -m unittest discover -s {shlex.quote(str(IOS_ROOT / 'Scripts'))} "
           "-p test_screenshot_packaging.py")

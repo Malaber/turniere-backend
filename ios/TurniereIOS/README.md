@@ -66,13 +66,13 @@ No account or write-path code from those apps is needed by this viewer.
 - Apple ID: **6825204672**
 - Team: **VWKG94374J**
 - Primary language: German
-- Source version: **0.2 (6)**
+- Source version: **0.3 (7)**
 - [App Store Connect](https://appstoreconnect.apple.com/apps/6825204672/distribution/info)
 
 The bundle and app record were created on 2026-10-21. TestFlight delivery uses the signed-in Xcode account:
 
 ```sh
-.venv/bin/inv upload-ios-testflight --version=0.2 --build-number=6
+.venv/bin/inv upload-ios-testflight --version=0.3 --build-number=7
 ```
 
 Use a new build number for every subsequent upload. Archive paths are printed by the task.

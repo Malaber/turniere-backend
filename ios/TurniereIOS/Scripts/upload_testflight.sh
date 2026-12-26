@@ -6,7 +6,7 @@ marketing_version=${1:-}
 build_number=${2:-}
 if [[ $# != 2 ]] || [[ ! "$marketing_version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
   echo "Usage: $0 <marketing-version> <build-number>" >&2
-  echo "Use the repository task: inv upload-ios-testflight --build-number=6" >&2
+  echo "Use the repository task: inv upload-ios-testflight --version=0.3 --build-number=7" >&2
   exit 2
 fi
 if [[ ! "$build_number" =~ ^[1-9][0-9]*$ ]]; then
