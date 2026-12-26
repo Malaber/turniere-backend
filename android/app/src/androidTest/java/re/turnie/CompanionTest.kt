@@ -104,7 +104,8 @@ class CompanionTest {
         try {
             ui.waitUntil(15_000) { ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
         } catch (timeout: ComposeTimeoutException) {
-            val tree = ui.onAllNodes(isRoot()).printToString()
+            val roots = ui.onAllNodes(isRoot())
+            val tree = roots.fetchSemanticsNodes().indices.joinToString("\n") { roots[it].printToString() }
             throw AssertionError("Missing $tag. Current UI: $tree", timeout)
         }
         ui.waitForIdle()
@@ -112,6 +113,14 @@ class CompanionTest {
     private fun tap(tag: String) { await(tag); node(tag).performClick() }
     private fun systemBack(expected: String) {
         ui.waitForIdle()
+        // Compose idleness alone does not mean WindowManager has handed the
+        // foreground to this activity (especially after recreation) or sheet.
+        val automation = instrumentation.uiAutomation
+        try {
+            ui.waitUntil(10_000) { automation.rootInActiveWindow?.packageName == context.packageName }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError("Back requires app focus, active package: ${automation.rootInActiveWindow?.packageName}", timeout)
+        }
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         await(expected)
         node(expected).assertIsDisplayed()

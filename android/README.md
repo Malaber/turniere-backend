@@ -80,8 +80,8 @@ inv screenshots
   These tasks work without an Android SDK using `./gradlew --configure-on-demand :core:test`.
 - `inv build` checks Android lint, tests core and produces the debug app, instrumentation APK
   and unsigned release bundle. You can also open this directory in Android Studio.
-- `inv screenshots` builds first, downloads the API 35 Google APIs image matching the
-  host architecture and runs a temporary emulator on port 5588. Allow several GB of space.
+- `inv screenshots` builds first, downloads the API 35 AOSP image matching the
+  host architecture and runs a temporary emulator on port 5584. Allow several GB of space.
   It adjusts only that emulator, runs the Compose tests on phone and tablet, then repeats
   the listing scenario in German. The same script runs in GitHub Actions. Debug-only
   injection uses isolated fixture preferences and a fake API. No real credentials required.

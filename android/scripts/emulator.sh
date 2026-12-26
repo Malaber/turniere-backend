@@ -6,11 +6,13 @@ cd "$(dirname "$0")/.."
 export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 arch=x86_64
 if [[ "$(uname -m)" == arm64 ]]; then arch=arm64-v8a; fi
-image="system-images;android-35;google_apis;$arch"
+# No Play Services dependencies. Use the plain Android image so Google setup
+# and account dialogs cannot steal focus from system key events on cold boot.
+image="system-images;android-35;default;$arch"
 sdkmanager --sdk_root="$ANDROID_HOME" --install emulator platform-tools "$image"
 export ANDROID_AVD_HOME
 ANDROID_AVD_HOME=$(mktemp -d)
-port=5588
+port=5584
 if adb devices | grep -q "^emulator-$port"; then echo "Emulator port $port already occupied"; exit 1; fi
 echo no | avdmanager create avd --name turniere --package "$image" --device pixel_6
 mkdir -p captures
@@ -30,7 +32,16 @@ for i in {1..180}; do
     sleep 2
 done
 [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
-adb shell input keyevent 82
+adb shell svc power stayon true
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+adb shell input keyevent KEYCODE_HOME
+# Wait for the launcher as well as boot_completed before resizing the display.
+for i in {1..60}; do
+    if adb shell dumpsys window | grep -iE 'mCurrentFocus=.*launcher' >/dev/null; then break; fi
+    sleep 1
+done
+adb shell dumpsys window | grep -iE 'mCurrentFocus=.*launcher'
 for scale in window_animation_scale transition_animation_scale; do
     adb shell settings put global "$scale" 0
 done
@@ -57,8 +68,12 @@ for device in phone tablet; do
         fi
         adb shell pm clear re.turnie.debug
         log="captures/$device-$lang.log"
-        adb shell am instrument -w -e locale "$lang" ${options[@]+"${options[@]}"} re.turnie.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$log"
-        grep -Eq "OK \\($expected tests?\\)" "$log"
+        if ! adb shell am instrument -w -e locale "$lang" ${options[@]+"${options[@]}"} re.turnie.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$log" ||
+            ! grep -Eq "OK \\($expected tests?\\)" "$log"; then
+            adb shell dumpsys window > "captures/$device-$lang-windows.log"
+            adb logcat -d -t 1500 > "captures/$device-$lang-logcat.log"
+            exit 1
+        fi
         mkdir -p "captures/$device/$lang"
         for scene in 01-team 02-groups 03-playoffs 04-matches-dark; do
             adb exec-out run-as re.turnie.debug cat "files/listing/$lang/$scene.png" > "captures/$device/$lang/$scene.png"
