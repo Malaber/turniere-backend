@@ -2,9 +2,10 @@ name: iOS tests and App Store screenshots
 
 on:
   push:
-    paths: ['ios/**', 'tasks.py', '.github/workflows/ios.yml']
+    branches: [main]
+    paths: ['ios/**', 'mobile-version.xcconfig', 'ci/mobile_version.py', 'tasks.py', '.github/workflows/ios.yml']
   pull_request:
-    paths: ['ios/**', 'tasks.py', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'mobile-version.xcconfig', 'ci/mobile_version.py', 'tasks.py', '.github/workflows/ios.yml']
   workflow_dispatch:
 
 permissions:
@@ -15,36 +16,70 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  screenshots:
+  capture:
+    # Each simulator starts on a fresh Mac. A second cold boot on the same
+    # runner can stall the XCTest handshake before the first case runs.
     runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iphone-6.3, ipad-13]
     timeout-minutes: 45
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
-      - name: Install matching runtime
-        run: xcodebuild -downloadPlatform iOS -buildVersion 23C52 -architectureVariant arm64
       - run: command -v xcodegen || brew install xcodegen
       - name: Install locked capture dependencies
         run: |
           python3 -m venv .venv-screenshots
           .venv-screenshots/bin/pip install -r ios/TurniereIOS/Scripts/screenshot-requirements.txt
           echo "$GITHUB_WORKSPACE/.venv-screenshots/bin" >> "$GITHUB_PATH"
-      - run: inv check-ios-package
-      - name: Test app on iPhone and iPad and package screenshots
-        run: inv capture-ios-screenshots
+      - if: matrix.device == 'iphone-6.3'
+        run: inv check-ios-package
+      - name: Compile TestFlight distribution detection
+        if: matrix.device == 'iphone-6.3'
+        run: inv build-ios-simulator --release
+      - name: Run the full UI suite and capture screenshots
+        run: inv capture-ios-screenshots --install-runtime --device ${{ matrix.device }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios-captures-${{ matrix.device }}
+          path: e2e-artifacts/app-store/captures/${{ matrix.device }}/
+          if-no-files-found: error
+          retention-days: 7
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-capture-logs-${{ matrix.device }}
+          path: e2e-artifacts/app-store/*.log
+          retention-days: 30
+
+  screenshots:
+    needs: capture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - run: python3 -m pip install -r ios/TurniereIOS/Scripts/screenshot-requirements.txt
+      - uses: actions/download-artifact@v8
+        with:
+          name: ios-captures-iphone-6.3
+          path: e2e-artifacts/app-store/captures/iphone-6.3
+      - uses: actions/download-artifact@v8
+        with:
+          name: ios-captures-ipad-13
+          path: e2e-artifacts/app-store/captures/ipad-13
+      - run: inv package-ios-screenshots
       - uses: actions/upload-artifact@v7
         with:
           name: turniere-app-store-screenshots
           path: e2e-artifacts/app-store/*.zip
           if-no-files-found: error
-          retention-days: 30
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ios-capture-logs
-          path: e2e-artifacts/app-store/*.log
           retention-days: 30
