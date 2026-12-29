@@ -61,7 +61,7 @@ for device in phone tablet; do
     adb shell settings put system user_rotation 0
     for lang in en de; do
         options=()
-        expected=10
+        expected=11
         if [[ "$lang" == de ]]; then
             options=(-e class 're.turnie.CompanionTest#storeListing')
             expected=1
