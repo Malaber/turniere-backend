@@ -13,8 +13,8 @@ Wann ist dein Team dran und an welchem Tisch? Öffne dein Turnier über den Code
 • Öffne bereits geladene Turniere auch ohne Verbindung. Die App zeigt dir an, wenn der Stand veraltet sein kann.
 • Nutze den hellen oder dunklen Modus auf Smartphone und Tablet.
 
-Zum Zuschauen brauchst du kein Konto. Bei unterstützten Turnieren können angemeldete Spielerinnen und Spieler für ihr Team einen Spielstand vorschlagen. Dafür muss die Turnierleitung dein bestätigtes Konto dem Team zuordnen. Wenn beide Teams übereinstimmen, wird der Spielstand nach der Synchronisierung übernommen. Die Turnierleitung beendet das Spiel.
+Zum Zuschauen brauchst du kein Konto. Die App zeigt Spielstände und Turnierdaten an; Ergebnisse verwaltet die Turnierleitung.
 
 ## Versionshinweise
 
-Kleinerer Download bei gleichem Funktionsumfang. Dieses Update entfernt ungenutzten nativen Grafikcode.
+Diese Version konzentriert sich auf das Zuschauen: Spielstände, Tabellen und Spielpläne sind ohne Konto verfügbar.

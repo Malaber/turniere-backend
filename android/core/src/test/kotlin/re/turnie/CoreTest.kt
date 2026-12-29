@@ -140,6 +140,24 @@ class CoreTest {
         assertNull(vault.session)
     }
 
+    @Test fun viewerApiOnlyAllowsAnonymousReads() = withApi { server, api, vault ->
+        // Even a delegate with stale authentication must only be used for anonymous reads.
+        vault.session = Session("unused", "test", "guest")
+        val viewer = ViewerApi(api)
+        assertFalse(viewer.signedIn)
+        server.enqueue(MockResponse().setBody("[]"))
+        assertTrue(viewer.index().isEmpty())
+        assertNull(server.takeRequest().getHeader("access-token"))
+        server.enqueue(MockResponse().setBody(fixture("tournament")))
+        assertEquals(tournament, decodeTournament(viewer.detail(1)))
+        assertNull(server.takeRequest().getHeader("access-token"))
+        assertThrows(IllegalStateException::class.java) { viewer.signIn("test@example.test", "sample") }
+        assertThrows(IllegalStateException::class.java) { viewer.games(1) }
+        assertThrows(IllegalStateException::class.java) { viewer.submit(match, 1, mapOf(1 to "1", 2 to "0")) }
+        viewer.signOut()
+        assertEquals(2, server.requestCount)
+    }
+
     @Test fun optionalPublicIndexAndDetail() {
         if (System.getenv("TURNIERE_LIVE_READ_ONLY") != "1") return
         val api = RailsApi(Server.Live, object : SessionVault { override var session: Session? = null })

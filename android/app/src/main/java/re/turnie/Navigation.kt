@@ -25,13 +25,15 @@ val LocalNavigation = staticCompositionLocalOf<Navigation> { error("Missing navi
 
 // Only the controller owns history. A destination's local filters and scroll position
 // live with its back stack entry, including while another destination is on top.
-class Navigation(private val controller: NavHostController) {
+class Navigation(private val controller: NavHostController, private val playerFeatures: Boolean) {
+    private fun allowed(page: Page) = playerFeatures || (page != Page.Account && page != Page.Proposals)
     private val current get() = controller.currentBackStackEntry
     fun back() {
         if (controller.previousBackStackEntry != null) controller.popBackStack()
     }
 
     fun open(page: Page, id: Int? = null) {
+        if (!allowed(page)) return
         val route = page.address(id)
         if (current?.destination?.route == page.route &&
             (id == null || current?.arguments?.getInt("id") == id)) return
@@ -48,6 +50,7 @@ class Navigation(private val controller: NavHostController) {
     // Tabs are peers. Explicit links (a standings row, qualifying team or game)
     // instead push a detail so Back can retrace the actual path.
     fun section(page: Page, id: Int? = null) {
+        if (!allowed(page)) return
         if (page == Page.Tournament) {
             controller.popBackStack(Page.Tournament.name, false)
         } else {
@@ -61,7 +64,7 @@ class Navigation(private val controller: NavHostController) {
 
 @Composable
 fun CompanionNavHost(controller: NavHostController, store: CompanionStore, wide: Boolean) {
-    val navigation = remember(controller) { Navigation(controller) }
+    val navigation = remember(controller, store.playerFeatures) { Navigation(controller, store.playerFeatures) }
     val currentWide by rememberUpdatedState(wide)
     val forward = AnimatedContentTransitionScope.SlideDirection.Start
     val backward = AnimatedContentTransitionScope.SlideDirection.End
@@ -82,7 +85,14 @@ fun CompanionNavHost(controller: NavHostController, store: CompanionStore, wide:
                 val arguments = if (page.requiresId) listOf(navArgument("id") { type = NavType.IntType }) else emptyList()
                 composable(page.route, arguments = arguments) { entry ->
                     val id = if (page.requiresId) entry.arguments?.getInt("id") else null
-                    Destination(store, page, id, currentWide) {
+                    // An update from build 8 can restore a previously open player route.
+                    // Keep the route registered, but render the corresponding viewer page instead.
+                    val visiblePage = if (store.playerFeatures) page else when (page) {
+                        Page.Account -> Page.Settings
+                        Page.Proposals -> Page.Tournament
+                        else -> page
+                    }
+                    Destination(store, visiblePage, id, currentWide) {
                         if (controller.currentBackStackEntry == entry) navigation.back()
                     }
                 }

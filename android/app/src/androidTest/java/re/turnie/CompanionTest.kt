@@ -80,6 +80,7 @@ class CompanionTest {
 
     @Before fun setup() {
         check(BuildConfig.DEBUG && context.packageName.endsWith(".debug"))
+        AppServices.playerFeatures = true
         AppServices.locale = Locale.forLanguageTag(language)
         demo = Demo(language)
         AppServices.testApi = demo
@@ -92,6 +93,7 @@ class CompanionTest {
     @After fun cleanup() {
         scenario?.close()
         AppServices.testApi = null
+        AppServices.playerFeatures = true
         AppServices.locale = null
     }
     private fun launch() {
@@ -321,7 +323,27 @@ class CompanionTest {
         shot.recycle()
     }
 
+    @Test fun viewerOnlyHidesPlayerFeaturesEvenWhenServerOffersThem() {
+        AppServices.playerFeatures = false
+        launch()
+        tap("Saved")
+        node("dismiss").assertDoesNotExist()
+        tap("settings")
+        node("account").assertDoesNotExist()
+        node("version").performScrollTo().assertIsDisplayed()
+        tap("back")
+        tap("Discover")
+        favorite()
+        node("proposals").assertDoesNotExist()
+        node("court").assertIsDisplayed()
+        tap("my-group")
+        await("standing-1")
+        Assert.assertFalse(demo.signedIn)
+    }
+
     @Test fun storeListing() {
+        AppServices.playerFeatures = false
+        launch()
         favorite()
         capture("01-team")
         tap("my-group")

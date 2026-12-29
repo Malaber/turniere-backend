@@ -183,7 +183,7 @@ fun TournamentScreen(store: CompanionStore, wide: Boolean, page: Page, id: Int?,
     val web = LocalUriHandler.current
     val primary: @Composable () -> Unit = {
         Favorite(store, cup)
-        if (cup.proposals) FilledTonalButton({ store.playerError = null; nav.open(Page.Proposals) },
+        if (store.playerFeatures && cup.proposals) FilledTonalButton({ store.playerError = null; nav.open(Page.Proposals) },
             Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("proposals")) { Text(s(R.string.proposal_title)) }
         Timer(cup)
     }

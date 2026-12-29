@@ -3,6 +3,8 @@ package re.turnie
 import android.content.Context
 
 object AppServices {
+    // Debug retains the player workflow and permits fixture tests of viewer-only mode.
+    var playerFeatures = true
     fun storage(key: String) = if (testApi != null) "demo-$key" else key
     var locale: java.util.Locale? = null
     fun localized(base: Context): Context {
