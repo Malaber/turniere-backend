@@ -1,7 +1,7 @@
 # turnie.re for Android
 
 Kotlin, Jetpack Compose and Material 3. Android 8.0+ (API 26), compile and target API 36.
-Version 0.3 (8). The release application ID is `re.turnie`. For a first upload from a Mac,
+Version 0.3 (9). The release application ID is `re.turnie`. For a first upload from a Mac,
 follow the [Google Play checklist](PLAY.md). Signing a CI bundle needs only JDK 17.
 
 See the [user stories and navigation checks](USER_STORIES.md) for phone and tablet.
@@ -17,7 +17,7 @@ choose a successful run for the commit you reviewed. Download `turniere-android`
   the existing install unless you are willing to lose its local favorites and sessions.
   Use Play internal testing for updates signed with a stable key.
 - `bundle/release/app-release.aab` is the unsigned Play bundle. The release app uses
-  `https://api.turnie.re` on **all** Play tracks. No fixture or server selector is shipped.
+  `https://api.turnie.re` on **all** Play tracks. No fixture, server selector, player login or score proposals are available on Play.
 - The debug app also starts on production. Under Settings, tap the version three times
   quickly and confirm to use `https://beta.api.turnie.re`. A banner stays visible.
   Repeat to switch back. Credentials and saved tournaments are separate per server.
@@ -35,7 +35,7 @@ choose a successful run for the commit you reviewed. Download `turniere-android`
    Reconnect and pull to refresh. Live screens refresh every 20 seconds while active.
    Delete entries with the trash icon. Test German and English, system/light/dark modes,
    large text, split screen, TalkBack and rotation on a phone and tablet.
-4. Sign in under Settings or My tournaments with a confirmed account. The sign-in
+4. On the separate debug app only, sign in under Settings or My tournaments with a confirmed account. The sign-in
    suggestion can be dismissed. A favorite alone grants no permission. A tournament needs
    `player_score_proposals_enabled` from the [player API](https://github.com/Malaber/turniere-backend/pull/3).
    On an accepting follower, an organizer must assign the account to a participating team

@@ -26,6 +26,19 @@ interface Api {
     fun submit(game: PlayerGame, team: Int, inputs: Map<Int, String>): PlayerGame
 }
 
+// Only anonymous reads are exposed. A future regression in navigation cannot send credentials
+// or score proposals when this API is selected by a viewer-only build.
+class ViewerApi(private val source: Api) : Api {
+    override val signedIn = false
+    override fun index() = source.index()
+    override fun detail(id: Int) = source.detail(id)
+    override fun signIn(email: String, password: String): Unit = disabled()
+    override fun signOut() = Unit
+    override fun games(id: Int): List<PlayerGame> = disabled()
+    override fun submit(game: PlayerGame, team: Int, inputs: Map<Int, String>): PlayerGame = disabled()
+    private fun disabled(): Nothing = error("Player features are disabled in this release")
+}
+
 class RailsApi internal constructor(private val base: String, private val vault: SessionVault) : Api {
     constructor(server: Server, vault: SessionVault) : this(server.host, vault)
 

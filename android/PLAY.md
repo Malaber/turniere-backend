@@ -10,12 +10,13 @@
    identity, payment profile, email and phone verification as requested. [Registration](https://support.google.com/googleplay/android-developer/answer/6112435?hl=en)
    New personal accounts also need the owner to verify a physical, non-rooted Android 10+
    device via the Play Console mobile app. [Device verification](https://support.google.com/googleplay/android-developer/answer/14316361?hl=en)
-3. Under **All apps → Create app**, use **turnie.re**, German (Germany) as default language,
+3. Declare the account’s trader status under Manage account → Account details → About you. Existing accounts must declare by 1 February 2027; new accounts do so at creation. [Google Play guidance](https://support.google.com/googleplay/android-developer/answer/17594752?hl=en)
+4. Under **All apps → Create app**, use **turnie.re**, German (Germany) as default language,
    **App**, **Free** if that is the intended business model. Review the declarations.
    Add English (United States) to the listing. Suggested category **Sports** and public
    contact `turniere@schaedler.rocks`. Double-check free pricing before publishing.
    [Create and set up an app](https://support.google.com/googleplay/android-developer/answer/9859152?hl=en)
-4. Use **one** app for all tracks. The first bundle sets the permanent package name
+5. Use **one** app for all tracks. The first bundle sets the permanent package name
    `re.turnie`. Verify its availability in Play Console before distributing. Never upload
    the debug APK or use `re.turnie.debug` for this listing.
 
@@ -94,29 +95,22 @@ Move an existing signed file to your private release archive before signing anot
   release, configure Play App Signing and upload the **signed AAB**. Check the package,
   version, permissions and warnings, add the localized release notes and roll out only to
   the internal track. Send the opt-in link to testers. Install from Play on a physical
-  phone. Verify the production host, offline behavior, account flow, accessibility and
+  phone. Verify the production host, offline behavior, guest navigation, accessibility and
   updates over an earlier build. [Testing tracks](https://support.google.com/googleplay/android-developer/answer/9845334?hl=en)
 - Extract `turniere-play.zip`. Use `de-DE.md` and `en-US.md` for the text and notes.
   Upload `icon.png` (512 × 512), `feature.png` (1024 × 500), then each language’s
   four phone (1080 × 1920) and four tablet (1440 × 2560) PNGs in numerical order.
   Review every image. Recreate them in CI when UI or copy changes. [Play asset guidelines](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en)
-- Deploy the [Android web pages](https://github.com/Malaber/turniere-frontend/pull/3)
-  after the [player frontend](https://github.com/Malaber/turniere-frontend/pull/2).
+- Deploy viewer-only Android disclosures independently of the player rollout. Check that the published privacy policy describes this release, not the later player features.
   Check [privacy](https://turnie.re/app-privacy), [support](https://turnie.re/support)
   and [the app page](https://turnie.re/app) in a signed-out browser.
-- Deploy the [player API](https://github.com/Malaber/turniere-backend/pull/3) and test
-  on a dedicated event before advertising score proposals. All Play tracks use production.
-  Keep a separate, non-personal, confirmed review account assigned to a team in a stable
-  demo tournament with an active match. Provide credentials, event link, sign-in steps and
-  instructions for trying a proposal privately under **App access**. Verify that reviewers
-  can return and still test the feature. [Review access](https://support.google.com/googleplay/android-developer/answer/9214102?hl=en)
+- The Play release is viewer-only: public tournament browsing and viewing using a link/code require no account. Provide practical review instructions and a stable public example tournament. Before enabling player functionality in a later release, deploy the [player API](https://github.com/Malaber/turniere-backend/pull/3), test it on a dedicated event, and provide appropriate non-personal review credentials. All Play tracks use production. [Review access](https://support.google.com/googleplay/android-developer/answer/9214102?hl=en)
 - Complete the dashboard tasks including ads, target audience, content rating,
   distribution countries and any required declarations. The app has no ad or analytics
-  SDK, offers optional sign-in to existing accounts, and has no in-app account creation.
+  SDK, account sign-in, or in-app account creation in the Play release.
   Review [Data safety](https://support.google.com/googleplay/android-developer/answer/10787469?hl=en)
   against the actual service. Favorites and cached events stay local. HTTPS requests
-  convey request metadata. Sign-in sends email and password. Authenticated requests
-  include session identifiers, and proposals send team and match IDs and scores.
+  convey request metadata. Review any retained server-side technical or event data. No authentication or score submission occurs in the viewer-only release.
   Check server logs, hosting, recipient roles, retention, deletion and optional-data
   disclosures before answering. Do not assume zero collection from guest browsing alone.
 

@@ -16,6 +16,8 @@ import java.io.IOException
 enum class Appearance { System, Light, Dark }
 
 class CompanionStore(app: Application, private val state: SavedStateHandle) : AndroidViewModel(app) {
+    // Fixed for the lifetime of this activity's store; release is viewer-only.
+    val playerFeatures = AppServices.playerFeatures
     private val options = app.getSharedPreferences(AppServices.storage("appearance"), Context.MODE_PRIVATE)
     var appearance by mutableStateOf(Appearance.entries.getOrNull(options.getInt("mode", 0)) ?: Appearance.System)
         private set
@@ -59,7 +61,7 @@ class CompanionStore(app: Application, private val state: SavedStateHandle) : An
     private fun start() {
         saved = runCatching { cache.index() }.getOrElse { storageError = R.string.error_storage_read; emptyList() }
         val source = remote
-        viewModelScope.launch {
+        if (playerFeatures) viewModelScope.launch {
             val current = withContext(Dispatchers.IO) { source.signedIn }
             if (source === remote && !playerBusy) signedIn = current
         }
@@ -203,7 +205,7 @@ class CompanionStore(app: Application, private val state: SavedStateHandle) : An
     // Only one authenticated operation may rotate credentials at a time.
     private fun playerAction(login: Boolean = false, logout: Boolean = false,
                              writing: Boolean = false, block: suspend (Api) -> Unit) {
-        if (playerBusy) return
+        if (!playerFeatures || playerBusy) return
         val source = remote
         playerBusy = true
         playerError = null

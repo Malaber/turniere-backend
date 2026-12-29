@@ -120,11 +120,11 @@ fun Destination(store: CompanionStore, page: Page, id: Int?, wide: Boolean, onSi
                 val age = System.currentTimeMillis() - store.updated
                 val wait = if (store.updated == 0L || store.error != null) 20_000L
                     else (20_000L - age).coerceIn(0L, 20_000L)
-                if (page == Page.Proposals && store.signedIn && wait > 0) store.loadScores()
+                if (store.playerFeatures && page == Page.Proposals && store.signedIn && wait > 0) store.loadScores()
                 delay(wait)
                 while (true) {
                     store.refresh()
-                    if (page == Page.Proposals && store.signedIn) store.loadScores()
+                    if (store.playerFeatures && page == Page.Proposals && store.signedIn) store.loadScores()
                     delay(20_000)
                 }
             }
@@ -300,7 +300,7 @@ val gaps = Arrangement.spacedBy(12.dp)
                 }
             }
             store.indexError?.let { Notice(s(it), store::discover) }
-        } else if (!store.signedIn && !store.dismissed) {
+        } else if (store.playerFeatures && !store.signedIn && !store.dismissed) {
             Panel {
                 Heading(s(R.string.account_nudge_title))
                 Caption(s(R.string.account_nudge_body))

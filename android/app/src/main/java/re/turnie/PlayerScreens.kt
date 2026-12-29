@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
     var switch by remember { mutableStateOf(false) }
     Column(Modifier.widthIn(max = 630.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(margins),
         verticalArrangement = gaps) {
-        Panel {
+        if (store.playerFeatures) Panel {
             Heading(s(R.string.account_title))
             Caption(s(if (store.server == Server.Live) R.string.account_production else R.string.account_beta))
             FilledTonalButton({ store.playerError = null; nav.open(Page.Account) }, Modifier.testTag("account")) {

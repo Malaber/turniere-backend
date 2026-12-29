@@ -13,8 +13,9 @@ Each story uses the demo data in [CompanionTest](app/src/androidTest/java/re/tur
 | See where I play, even during a network outage | Choose a team, reopen it from My tournaments offline and see the cached court, a warning and my standings. | `favoriteAndOfflineRelaunch` |
 | Understand where a result came from | Open a schedule match and see its group. Back returns to the match list. The toolbar arrow then returns to the overview. | `systemBackRetracesScheduleGroupsAndPlayoffs` |
 | Follow qualifiers through the bracket | Back dismisses the group picker first. From group 2 follow Orion into the semifinal and third-place game. Back returns to that semifinal, group 2 and the overview. | `systemBackRetracesScheduleGroupsAndPlayoffs`, `bracketAndPoolNavigation` |
-| Leave sign-in without losing my place | Cancel sign-in from score proposals or Settings. Back returns through the originating screen to My tournaments, then Discover. | `backReturnsToSavedAndCancelsSignIn` |
-| Propose a score without confusing it with the result | Sign in, enter both scores and submit once. The proposal locks and the official score stays separate. | `proposalsKeepOfficialScoresSeparate` |
+| Use the viewer-only release without player account prompts | No account panel, sign-in prompt or proposal action appears, even on a tournament with proposals enabled. | `viewerOnlyHidesPlayerFeaturesEvenWhenServerOffersThem` |
+| Leave sign-in without losing my place (debug only) | Cancel sign-in from score proposals or Settings. Back returns through the originating screen to My tournaments, then Discover. | `backReturnsToSavedAndCancelsSignIn` |
+| Propose a score without confusing it with the result (debug only) | Sign in, enter both scores and submit once. The proposal locks and the official score stays separate. | `proposalsKeepOfficialScoresSeparate` |
 | Recover from a bad invitation | An invalid code shows an input error. A valid but unknown tournament shows a different error. | `invalidCodeAndMissingTournament` |
 
 ## Physical device checks
